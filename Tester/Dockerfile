@@ -2,16 +2,19 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies
+# Gerekli sistem paketleri (git, valgrind ve derleme araçları)
 RUN apt-get update && apt-get install -y \
-    build-essential \
-    valgrind \
     git \
+    valgrind \
+    build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Install python dependencies (if any in future)
-# COPY requirements.txt .
-# RUN pip install -r requirements.txt
+# Python
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Keep container running
+# Proje dosyalarını kopyala
+COPY . .
+
+# Konteynerın kapanmaması için
 CMD ["tail", "-f", "/dev/null"]
