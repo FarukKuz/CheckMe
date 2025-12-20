@@ -16,10 +16,13 @@ services:
     restart: always
 
   tester:
-    build:
-      context: ./Tester
-      dockerfile: Dockerfile
+    build: ./Tester
+    container_name: checkme-tester
     volumes:
-      - ./Tester:/app/tester
+      - ./Tester:/app
       - ./Storage:/app/storage
-    command: tail -f /dev/null
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
