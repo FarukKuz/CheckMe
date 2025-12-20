@@ -47,11 +47,14 @@ export default function HomePage() {
       // Python'dan gelen cevabı tabloya ekliyoruz
       const newTest: TestResult = {
         id: data.test_id,
-        name: data.result.project,
+        name: data.result.project || "Unknown Project",
         repoUrl: url,
         status: data.result.status, // SUCCESS veya FAILURE
         steps: [
-          {id: 1, status: 'OK'}, // Şimdilik klonlama başarısını OK sayıyoruz
+          { 
+            id: 1, 
+            status: data.result.status === "SUCCESS" ? 'OK' : 'KO' 
+          } // 1. adım her zaman 'Klonlama' olsun
         ]
       };
 

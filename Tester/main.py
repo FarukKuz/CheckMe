@@ -1,35 +1,31 @@
-from fastapi import FastAPI, BackgroundTasks
+import uuid
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from utils.git_manager import GitManager
-from fastapi.middleware.cors import CORSMiddleware
-import uuid
 
 app = FastAPI()
 git_manager = GitManager()
 
-class TestRequest(BaseModel):
-    repo_url: str
-
-# CORS Ayarı: Next.js'in Python'a ulaşmasına izin verir
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # Geliştirme aşamasında her yerden gelen isteğe izin ver
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-@app.get("/")
-def read_root():
-    return {"status": "Tester is online"}
+class TestRequest(BaseModel):
+    repo_url: str
 
 @app.post("/test")
 async def start_test(request: TestRequest):
-    # Senin istediğin karmaşıklığı önlemek için benzersiz ID oluşturuyoruz
+    # 1. Benzersiz bir Test ID oluştur (UUID'nin ilk 8 karakteri yeterli)
     test_id = str(uuid.uuid4())[:8]
     
-    # Şimdilik senkron çalıştırıyoruz, ileride BackgroundTasks ekleyeceğiz
-    result = git_manager.clone_repo(request.repo_url)
+    # 2. Klonlama işlemini başlat
+    result = git_manager.clone_repo(request.repo_url, test_id)
     
+    # 3. Sonucu dön
     return {
         "test_id": test_id,
         "result": result
