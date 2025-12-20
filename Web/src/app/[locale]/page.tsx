@@ -4,11 +4,13 @@ import { useTranslations } from 'next-intl';
 import { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Github } from 'lucide-react';
+import { toast } from 'sonner'; // Toast eklendi
 
-// Bileşen Importları
+// Bileşen Importları (Relatif yollarla en güvenli hali)
 import Navbar from '../../components/layout/Navbar';
 import Sidebar from '../../components/layout/Sidebar';
 import TestCard from '../../components/dashboard/TestCard';
+import SkeletonCard from '../../components/dashboard/SkeletonCard';
 
 export default function HomePage() {
   const t = useTranslations('Index');
@@ -29,9 +31,12 @@ export default function HomePage() {
   };
 
   const handleStartTest = async () => {
-    if (!url) return;
+    if (!url) {
+      toast.error('Please enter a GitHub URL or username/repo');
+      return;
+    }
     
-    // Girdiyi düzenle: Eğer kullanıcı sadece "user/repo" girdiyse URL'e çevir
+    // Girdiyi düzenle
     let finalUrl = url.trim();
     if (!finalUrl.startsWith('http')) {
       finalUrl = `https://github.com/${finalUrl}`;
@@ -50,6 +55,8 @@ export default function HomePage() {
         body: JSON.stringify({ repo_url: finalUrl }),
       });
 
+      if (!response.ok) throw new Error("Backend connection failed");
+
       addLog("➜  push_swap git:(main) make");
       addLog("cc -Wall -Wextra -Werror -c *.c");
       addLog("cc -o push_swap *.o");
@@ -57,12 +64,12 @@ export default function HomePage() {
 
       const data = await response.json();
       
-      // URL'den owner ve repo adını ayıkla
       const urlParts = finalUrl.replace("https://github.com/", "").split("/");
       const owner = urlParts[0] || "Unknown";
       const repoName = data.result.project || urlParts[1] || "Project";
 
       addLog("OK! Test cycle completed.");
+      toast.success(`Evaluation complete: ${repoName}`); // Başarı bildirimi
 
       const newTest = {
         id: data.test_id,
@@ -78,6 +85,7 @@ export default function HomePage() {
       setUrl('');
     } catch (error) {
       addLog("!! ERROR: Connection failed. Check Docker status.");
+      toast.error('Connection error: Make sure the tester backend is running.'); // Hata bildirimi
       console.error("Test Error:", error);
     } finally {
       setLoading(false);
@@ -101,11 +109,26 @@ export default function HomePage() {
         />
 
         <main className="flex-1 p-10 overflow-y-auto bg-[#F8F9FB] dark:bg-black custom-scrollbar">
-          <AnimatePresence initial={false}>
-            {tests.length === 0 ? (
+          <AnimatePresence mode="popLayout">
+            {/* Yükleme sırasında en üstte Skeleton gösterilir */}
+            {loading && (
+              <motion.div
+                key="skeleton"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.2 }}
+              >
+                <SkeletonCard />
+              </motion.div>
+            )}
+
+            {tests.length === 0 && !loading ? (
               <motion.div 
+                key="empty"
                 initial={{ opacity: 0 }} 
                 animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
                 className="h-full flex flex-col items-center justify-center text-zinc-400 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-[40px] bg-white dark:bg-zinc-900/20"
               >
                 <div className="w-20 h-20 bg-zinc-100 dark:bg-zinc-900 rounded-3xl flex items-center justify-center mb-6 shadow-inner text-zinc-300">

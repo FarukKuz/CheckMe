@@ -1,5 +1,6 @@
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages } from 'next-intl/server';
+import { Toaster } from 'sonner';
 import "./globals.css";
 
 export default async function LocaleLayout({
@@ -16,10 +17,16 @@ export default async function LocaleLayout({
     <html lang={locale}>
       <body className="bg-zinc-50 dark:bg-black antialiased">
         <NextIntlClientProvider messages={messages}>
-          <div className="flex h-screen">
-            {/* Sidebar ve Main Content ayrımı burada yapılıyor */}
-            {children}
-          </div>
+          {
+          }
+          {children}
+          
+          <Toaster 
+            position="bottom-right" 
+            richColors 
+            closeButton
+            theme="inherit"
+          />
         </NextIntlClientProvider>
       </body>
     </html>
