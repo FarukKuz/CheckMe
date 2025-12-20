@@ -33,11 +33,11 @@ export default function Sidebar({
           <div className="relative group">
             <Github className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
             <input 
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              className="w-full pl-12 pr-4 py-4 text-sm rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-inner text-black dark:text-white"
-              placeholder="Github Link..."
-              disabled={loading}
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                className="w-full pl-12 pr-4 py-4 text-sm rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-inner text-black dark:text-white"
+                placeholder="username/repo or github.com link..."
+                disabled={loading}
             />
           </div>
           <button 
