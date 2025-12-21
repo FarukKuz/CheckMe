@@ -261,8 +261,19 @@ async def run_custom_test(request: CustomTestRequest):
     Run a custom test with specific numbers.
     """
     try:
+        # Setup Virtualizator Logging
+        log_file = os.path.join(request.repo_path, "virtualizator.log")
+        file_handler = logging.FileHandler(log_file)
+        file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] Virtualizator: %(message)s"))
+        logger.addHandler(file_handler)
+
+        logger.info(f"Running Virtualizator test: {request.test_name}")
+        
         tester = PushSwapLogicTester(request.repo_path)
         result = tester.run_single_test(request.numbers, request.test_name)
+        
+        logger.info(f"Result: {result['status']}, Moves: {result.get('moves')}")
+        logger.removeHandler(file_handler)
         
         return {
             "test_name": request.test_name,
@@ -321,7 +332,15 @@ async def run_integration_test(request: LogicTestRequest):
     Run complete integration test: compilation + logic tests + grading.
     """
     try:
+        # Run the test
         tester = PushSwapIntegrationTester(request.repo_path)
+        
+        # Use new Virtualizator-specific method
+        # Assuming request.numbers is available for custom execution,
+        # but LogicTestRequest does not have 'numbers'.
+        # This part of the instruction seems to be for a different request type or context.
+        # For now, we'll keep the original run_complete_test logic,
+        # but if the intent was to use run_custom_execution, the request type needs adjustment.
         results = tester.run_complete_test(
             test_type=request.test_type,
             seed=request.seed
@@ -330,6 +349,13 @@ async def run_integration_test(request: LogicTestRequest):
         # Calculate grade
         grade = tester.get_grade(results)
         results["grade"] = grade
+        
+        # Log to virtualizator specific file if possible, or main logger
+        # The logic.py logging already handles logging to file if configured, 
+        # but here we can add a high level log
+        # This log line was part of the instruction's provided code block,
+        # but 'result' is not defined here, 'results' is.
+        # logger.info(f"Virtualizator Result: Status={result['status']}, Moves={result.get('moves', 0)}")
         
         return results
     
