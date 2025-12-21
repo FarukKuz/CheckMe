@@ -2,16 +2,20 @@ import os
 import subprocess
 import logging
 import stat
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Tuple
 
-# Configure logger if not already configured, though main.py usually handles it.
-# We will rely on the root logger which main.py sets up.
+# New Modular Test Imports
+from .tests.base import BaseTest
+from .tests.errors import OverflowTest, DuplicateTest, InvalidInputTest, MaxIntTest
+from .tests.sorting import IdentityTest, ReverseTest, RandomSortingTest
+from .tests.performance import Perf100Test, Perf500Test
+
 logger = logging.getLogger(__name__)
 
 class PushSwapLogicTester:
     """
     Test strategy for push_swap logic (sorting correctness and performance).
-    Standalone class since base strategy is not available.
+    Refactored to use modular test classes while maintaining backward compatibility.
     """
     
     def __init__(self, repo_path: str):
@@ -19,59 +23,58 @@ class PushSwapLogicTester:
         self.push_swap_path = self._locate_executable("push_swap", repo_path)
         self.checker_path = self._locate_checker()
         self.valgrind_suppressions = os.path.join(os.path.dirname(__file__), "valgrind.supp")
+        
+        # Initialize Test Registry for new modular tests
+        self.tests: List[BaseTest] = [
+            # Error Tests
+            OverflowTest(),
+            DuplicateTest(),
+            InvalidInputTest(),
+            MaxIntTest(),
+            
+            # Correctness Tests
+            IdentityTest(5),
+            ReverseTest(5),
+            RandomSortingTest(3),
+            RandomSortingTest(5),
+            RandomSortingTest(100),
+            
+            # Performance Tests
+            Perf100Test(),
+            Perf500Test(),
+        ]
 
     def _locate_executable(self, name: str, path: str) -> str:
-        """Helper to locate executable since we don't have base class"""
         target = os.path.join(path, name)
-        # Fix: Ensure logic matches compiler check and be robust
         if os.path.isfile(target):
-            # Try to ensure executable permissions
             try:
                 st = os.stat(target)
                 os.chmod(target, st.st_mode | stat.S_IEXEC)
                 return target
             except Exception as e:
                 logging.warning(f"Failed to chmod {target}: {e}")
-                # Return it anyway if it enters here, maybe it works
                 return target
-        
         logging.warning(f"_locate_executable failed: {target} not found")
         return ""
 
     def _locate_checker(self) -> str:
-        """Locate the checker execution logic."""
-        # Check standard locations or use the provided one in tester/bin
         common_paths = [
             "/usr/local/bin/checker_linux",
             os.path.join(self.repo_path, "checker_linux"),
             os.path.join(self.repo_path, "checker"),
         ]
-        
         for path in common_paths:
             if os.path.isfile(path):
-                # Ensure executable
                 try:
                     st = os.stat(path)
                     os.chmod(path, st.st_mode | stat.S_IEXEC)
                     return path
                 except:
                     pass
-            
         return ""
 
     def _run_command(self, command: List[str], timeout: int = 15) -> Tuple[int, str, str]:
-        """
-        Run a shell command with timeout.
-        
-        Args:
-            command: Command list
-            timeout: Timeout in seconds (increased for safety)
-            
-        Returns:
-            Tuple of (returncode, stdout, stderr)
-        """
         try:
-            # LOGGING: Log the exact command for user visibility
             cmd_str = " ".join(command)
             logging.info(f"Executing: {cmd_str}")
             
@@ -83,9 +86,7 @@ class PushSwapLogicTester:
                 cwd=self.repo_path
             )
             
-            # LOGGING: Log output for debugging (essential for Moves: 0 diagnosis)
             if result.stdout:
-                # Log only first 500 chars to avoid blowing up log file on huge output
                 preview = result.stdout.strip()[:1000]
                 if len(result.stdout) > 1000: preview += "..."
                 logging.info(f"STDOUT ({len(result.stdout)} chars):\n{preview}")
@@ -108,11 +109,13 @@ class PushSwapLogicTester:
         return sum(1 for line in lines if line in valid_moves)
     
     def _check_error(self, output: str) -> bool:
-        # Strict error check
         error_indicators = ["Error", "error", "ERROR", "invalid", "Invalid"]
         return any(indicator in output for indicator in error_indicators)
-    
+
+    # ========== LEGACY METHODS FOR BACKWARD COMPATIBILITY ==========
+
     def execute_push_swap(self, numbers: str) -> Dict:
+        """Legacy method for executing push_swap with a string of numbers."""
         if not self.push_swap_path:
             logging.error(f"push_swap executable not found at {self.repo_path}")
             return {
@@ -134,8 +137,9 @@ class PushSwapLogicTester:
             "error": self._check_error(stdout + stderr)
         }
         return result
-    
-    def validate_with_checker(self, numbers: str, output: str) -> Dict:
+
+    def validate_with_checker_legacy(self, numbers: str, output: str) -> Dict:
+        """Legacy checker validation using string numbers."""
         if not self.checker_path:
             return {
                 "validated": False,
@@ -147,7 +151,6 @@ class PushSwapLogicTester:
         try:
             logging.info(f"Running checker validation on output ({len(output)} chars)")
             
-            # Re-run piping logic safely
             push_swap_proc = subprocess.Popen(
                 [self.push_swap_path] + numbers.split(),
                 stdout=subprocess.PIPE,
@@ -189,10 +192,8 @@ class PushSwapLogicTester:
         except Exception as e:
             return {"validated": False, "status": "ERROR", "message": str(e), "result": None}
 
-    def check_memory_leaks(self, numbers: str) -> Dict:
-        """
-        Check for memory leaks using valgrind.
-        """
+    def check_memory_leaks_legacy(self, numbers: str) -> Dict:
+        """Legacy memory leak check using string numbers."""
         valgrind_check = self._run_command(["which", "valgrind"])
         if valgrind_check[0] != 0:
             return {"checked": False, "has_leaks": None, "message": "Valgrind not available"}
@@ -203,23 +204,13 @@ class PushSwapLogicTester:
         no_leaks = "All heap blocks were freed -- no leaks are possible" in leak_summary
         return {"checked": True, "has_leaks": not no_leaks, "message": "No leaks detected" if no_leaks else "Potential leaks detected", "details": leak_summary}
 
-    def evaluate_performance(self, moves: int, number_count: int) -> Dict:
-        if number_count == 100:
-            if moves < 700: return {"status": "Excellent", "points": 5}
-            elif moves < 1500: return {"status": "Good", "points": 1}
-            else: return {"status": "Fail", "points": 0}
-        elif number_count == 500:
-            if moves < 5500: return {"status": "Excellent", "points": 5}
-            elif moves < 11500: return {"status": "Good", "points": 1}
-            else: return {"status": "Fail", "points": 0}
-        return {"status": "N/A", "points": 0}
-
     def run_single_test(self, numbers: str, test_name: str = "custom") -> Dict:
+        """Legacy method for running a single test with string numbers."""
         logging.info(f"--- Running Test: {test_name} ---")
         logging.info(f"Input Numbers: {numbers}")
         
         exec_res = self.execute_push_swap(numbers)
-        val_res = self.validate_with_checker(numbers, exec_res["output"])
+        val_res = self.validate_with_checker_legacy(numbers, exec_res["output"])
         
         failed = False
         fail_reason = ""
@@ -231,8 +222,7 @@ class PushSwapLogicTester:
             failed = True
             fail_reason = f"Checker: {val_res['status']}"
         
-        # Check memory leaks
-        memory_result = self.check_memory_leaks(numbers)
+        memory_result = self.check_memory_leaks_legacy(numbers)
         
         final_res = {
             "test_name": test_name,
@@ -250,33 +240,114 @@ class PushSwapLogicTester:
         logging.info(f"Test Finished. Status: {final_res['status']}, Moves: {final_res['moves']}")
         return final_res
 
-    def run_virtualizator_test(self, numbers: str) -> Dict:
-        """
-        Special method for Virtualizator. 
-        Only runs push_swap and returns output/moves. No checker, no leak check (unless optional).
-        """
-        logging.info(f"--- Running Virtualizator Execution ---")
-        logging.info(f"Input Numbers: {numbers}")
+    # ========== NEW MODULAR TEST METHODS ==========
+
+    def execute_test(self, test: BaseTest) -> Dict:
+        """Execute a modular test object."""
+        logging.info(f"--- Running Test: {test.get_name()} ---")
         
-        exec_res = self.execute_push_swap(numbers)
+        args = test.generate_args()
+        if not self.push_swap_path:
+             return {"status": "CRIT", "message": "push_swap executable not found", "test_name": test.get_name(), "moves": 0, "leak": False}
+            
+        cmd = [self.push_swap_path] + args
+        returncode, stdout, stderr = self._run_command(cmd)
         
-        # Even if 'success' is False (e.g. non-zero exit code), we return what we have.
-        # Virtualizator frontend handles the display.
+        moves = self._count_moves(stdout)
+        
+        validation_result = test.validate(returncode, stdout, stderr, moves)
+        
+        if validation_result["status"] == "OK" and hasattr(test, "name") and ("Random" in test.name or "Identity" in test.name):
+             checker_res = self.validate_with_checker(args, stdout)
+             if checker_res["status"] != "OK":
+                 validation_result = checker_res
+        
+        leak_res = self.check_memory_leaks(args)
         
         return {
-            "status": "OK" if exec_res["output"] else "FAILURE", # Status is 'OK' if we got ANY output to visualize
-            "moves": exec_res["moves"],
-            "output": exec_res["output"],
-            "stderr": exec_res["stderr"],
-            "valid_moves": True # Trusted for visualization
+            "test_name": test.get_name(),
+            "status": validation_result["status"],
+            "number_count": len(args),
+            "moves": moves,
+            "output": stdout,
+            "stderr": stderr,
+            "validation": validation_result,
+            "leak": not leak_res.get("has_leaks", True),
+            "memory_details": leak_res
         }
 
-    def run_test_suite(self, test_cases: Dict[str, str]) -> List[Dict]:
+    def validate_with_checker(self, args: List[str], output_str: str) -> Dict:
+        """Validate with checker using list of args."""
+        if not self.checker_path:
+             return {"status": "SKIP", "message": "Checker not available"}
+        
+        try:
+            checker_proc = subprocess.Popen(
+                [self.checker_path] + args,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=self.repo_path,
+                text=True
+            )
+            stdout, stderr = checker_proc.communicate(input=output_str, timeout=10)
+            
+            result = stdout.strip()
+            if result == "OK":
+                return {"status": "OK", "message": "Checker OK"}
+            else:
+                return {"status": "KO", "message": f"Checker KO: {result} {stderr}"}
+                
+        except Exception as e:
+            return {"status": "ERR", "message": str(e)}
+
+    def check_memory_leaks(self, args: List[str]) -> Dict:
+        """Check memory leaks using list of args."""
+        valgrind_check = self._run_command(["which", "valgrind"])
+        if valgrind_check[0] != 0:
+            return {"checked": False, "has_leaks": None, "message": "Valgrind not available"}
+        
+        cmd = ["valgrind", "--leak-check=full", "--show-leak-kinds=all", "--error-exitcode=42", self.push_swap_path] + args
+        returncode, stdout, stderr = self._run_command(cmd)
+        
+        if returncode == 42:
+             return {"checked": True, "has_leaks": True, "message": "Leaks detected", "details": stderr}
+        
+        return {"checked": True, "has_leaks": False, "message": "No leaks detected"}
+
+    def run_test_suite(self, test_cases: Dict[str, str] = None) -> List[Dict]:
         """
-        Run multiple test cases.
+        Run test suite.
+        If test_cases dict is provided, use legacy mode (backward compatible).
+        Otherwise, run the new modular test registry.
         """
         results = []
-        for test_name, numbers in test_cases.items():
-            result = self.run_single_test(numbers, test_name)
-            results.append(result)
+        
+        if test_cases:
+            # Legacy mode: use provided test cases
+            for test_name, numbers in test_cases.items():
+                result = self.run_single_test(numbers, test_name)
+                results.append(result)
+        else:
+            # New mode: use modular test registry
+            for test in self.tests:
+                result = self.execute_test(test)
+                results.append(result)
+        
         return results
+
+    def run_virtualizator_test(self, numbers: str) -> Dict:
+        """Special method for Virtualizator."""
+        if not self.push_swap_path:
+             return {"status": "FAILURE", "moves": 0, "output": "", "stderr": "No executable"}
+        
+        cmd = [self.push_swap_path] + numbers.split()
+        rc, out, err = self._run_command(cmd)
+        moves = self._count_moves(out)
+        return {
+            "status": "OK" if out else "FAILURE",
+            "moves": moves,
+            "output": out,
+            "stderr": err,
+            "valid_moves": True
+        }
