@@ -5,9 +5,9 @@ from pydantic import BaseModel
 from typing import Optional, List
 from utils.git_manager import GitManager
 from utils.compiler import Compiler
-from utils.logic_tester import LogicTester
+from strategies.push_swap.logic import PushSwapLogicTester
 from utils.number_generator import NumberGenerator
-from utils.integration_tester import IntegrationTester
+from strategies.push_swap.integration import PushSwapIntegrationTester
 
 app = FastAPI()
 git_manager = GitManager()
@@ -66,7 +66,7 @@ async def run_logic_test(request: LogicTestRequest):
     Tests include: execution, validation with checker, memory leaks, and performance.
     """
     try:
-        tester = LogicTester(request.repo_path)
+        tester = PushSwapLogicTester(request.repo_path)
         number_gen = NumberGenerator(seed=request.seed)
         
         test_cases = {}
@@ -134,7 +134,7 @@ async def run_custom_test(request: CustomTestRequest):
     Run a custom test with specific numbers.
     """
     try:
-        tester = LogicTester(request.repo_path)
+        tester = PushSwapLogicTester(request.repo_path)
         result = tester.run_single_test(request.numbers, request.test_name)
         
         return {
@@ -194,7 +194,7 @@ async def run_integration_test(request: LogicTestRequest):
     Run complete integration test: compilation + logic tests + grading.
     """
     try:
-        tester = IntegrationTester(request.repo_path)
+        tester = PushSwapIntegrationTester(request.repo_path)
         results = tester.run_complete_test(
             test_type=request.test_type,
             seed=request.seed

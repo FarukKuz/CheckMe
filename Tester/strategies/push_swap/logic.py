@@ -1,17 +1,15 @@
 """
 Logic Tester for push_swap project.
 Handles execution, validation, and performance checking of push_swap.
+MOVED FROM: tester/utils/logic_tester.py
 """
 
 import subprocess
 import os
-import re
-from typing import Dict, List, Optional, Tuple
-from pathlib import Path
 import shutil
+from typing import Dict, List, Optional, Tuple
 
-
-class LogicTester:
+class PushSwapLogicTester:
     """Tests push_swap logic including execution, validation, and performance."""
     
     def __init__(self, repo_path: str):
@@ -255,7 +253,7 @@ class LogicTester:
         Evaluate performance based on move count and number count.
         
         Args:
-            moves: Number of moves executed
+            moves: number of moves execution
             number_count: Number of input numbers
             
         Returns:

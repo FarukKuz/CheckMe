@@ -1,14 +1,16 @@
 """
 Integration test runner combining compilation and logic tests.
+MOVED FROM: tester/utils/integration_tester.py
 """
 
 from typing import Dict, List
 from utils.compiler import Compiler
-from utils.logic_tester import LogicTester
+# Changed import to relative import within the strategy
+from .logic import PushSwapLogicTester
 from utils.number_generator import NumberGenerator
 
 
-class IntegrationTester:
+class PushSwapIntegrationTester:
     """Runs complete test pipeline: compilation -> logic tests -> performance analysis."""
     
     def __init__(self, repo_path: str):
@@ -20,7 +22,8 @@ class IntegrationTester:
         """
         self.repo_path = repo_path
         self.compiler = Compiler()
-        self.logic_tester = LogicTester(repo_path)
+        # Use renamed class
+        self.logic_tester = PushSwapLogicTester(repo_path)
         self.number_generator = NumberGenerator()
     
     def run_complete_test(self, test_type: str = "full", seed: int = None) -> Dict:
