@@ -131,39 +131,41 @@ async def start_test(request: TestRequest):
             })
             step_id_counter += 1
     
-        # LOGGING: detailed failure reasons
-        if logic_status != "SUCCESS":
-            logger.warning(f"Test {test_id} logic failed status: {logic_status}")
-            
-            if results.get("compilation", {}).get("status") != "OK":
-                 comp_res = results.get("compilation", {})
-                 logger.error(f"Test {test_id} compilation failed.")
-                 # Extract error details from the specific failed step if available & log it
-                 details = comp_res.get("details", [])
-                 for step in details:
-                     if step.get("status") != "OK" and step.get("errors"):
-                         logger.error(f"Step {step['id']} Details:\n{step['errors']}")
-                 
-            for fail in [f for f in logic_results if f["status"] != "OK"]:
-                 # Determine "Actual" reason
-                 actual = "Unknown"
-                 if fail.get("error"):
-                     actual = f"Error in output (stderr: {fail.get('stderr', '')})"
-                 elif fail.get("validation", {}).get("status") != "OK":
-                     actual = f"Checker: {fail.get('validation', {}).get('message', 'KO')}"
-                 elif fail.get("leak") is False:
-                     actual = "Memory Leak Detected"
-                 elif fail.get("status") == "KO": # Fallback for move limits etc if needed, though usually captured by validation
-                     actual = f"KO (Moves: {fail.get('moves')})"
-                 
-                 logger.warning(
-                     f"\n[FAILURE DETAIL] Test {test_id}\n"
-                     f"  Case:     {fail.get('test_name')}\n"
-                     f"  Input:    {fail.get('input')}\n"
-                     f"  Expected: OK (Sorted & Valid Moves)\n"
-                     f"  Actual:   {actual}\n"
-                     f"  Status:   {fail['status']}\n"
-                 )
+        if results.get("compilation", {}).get("status") != "OK":
+             comp_res = results.get("compilation", {})
+             logger.error(f"Test {test_id} compilation failed.")
+             # Extract error details from the specific failed step if available & log it
+             details = comp_res.get("details", [])
+             for step in details:
+                 if step.get("status") != "OK" and step.get("errors"):
+                     logger.error(f"Step {step['id']} Details:\n{step['errors']}")
+        
+        # LOG ALL RESULTS (SUCCESS OR FAILURE)
+        for res in logic_results:
+             # Determine "Actual" reason
+             actual = "Unknown"
+             if res.get("status") == "OK":
+                 actual = f"OK (Moves: {res.get('moves')})"
+             elif res.get("error"):
+                 actual = f"Error in output (stderr: {res.get('stderr', '')})"
+             elif res.get("validation", {}).get("status") != "OK":
+                 actual = f"Checker: {res.get('validation', {}).get('message', 'KO')}"
+             elif res.get("leak") is False:
+                 actual = "Memory Leak Detected"
+             elif res.get("status") == "KO":
+                 actual = f"KO (Moves: {res.get('moves')})"
+             
+             log_level = logging.INFO if res.get("status") == "OK" else logging.WARNING
+             
+             logger.log(
+                 log_level,
+                 f"\n[TEST DETAIL] Test {test_id}\n"
+                 f"  Case:     {res.get('test_name')}\n"
+                 f"  Input:    {res.get('input')}\n"
+                 f"  Expected: OK (Sorted & Valid Moves)\n"
+                 f"  Actual:   {actual}\n"
+                 f"  Status:   {res['status']}\n"
+             )
         
         final_status = "SUCCESS" if logic_status == "SUCCESS" else "FAILURE"
         
