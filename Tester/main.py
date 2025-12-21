@@ -12,9 +12,16 @@ from strategies.push_swap.integration import PushSwapIntegrationTester
 import logging
 import time
 from starlette.requests import Request
+import os
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.StreamHandler()
+    ]
+)
 logger = logging.getLogger("tester")
 
 app = FastAPI()
@@ -53,89 +60,131 @@ class CustomTestRequest(BaseModel):
 @app.post("/test")
 async def start_test(request: TestRequest):
     test_id = str(uuid.uuid4())[:8]
-    logger.info(f"Starting test {test_id} for repo: {request.repo_url}")
     
-    # Adım 1: Clone
-    clone_res = git_manager.clone_repo(request.repo_url, test_id)
-    if clone_res["status"] == "FAILURE":
-        logger.error(f"Clone failed for {test_id}")
-        return {"test_id": test_id, "result": {"status": "FAILURE"}, "steps": [{"id": 1, "status": "KO", "msg": "Clone Failed"}]}
+    # SETUP PER-TEST LOGGING
+    # Create test directory explicitly to hose the log file
+    test_dir = f"/app/storage/{test_id}"
+    os.makedirs(test_dir, exist_ok=True)
     
-    # Adım 2-6: Makefile ve Derleme Testleri
-    repo_path = clone_res["path"]
+    log_file = os.path.join(test_dir, "test.log")
+    file_handler = logging.FileHandler(log_file)
+    file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    logger.addHandler(file_handler)
     
-    # Use IntegrationTester to run everything (compilation + logic)
-    tester = PushSwapIntegrationTester(repo_path)
-    # Run in "quick" mode by default for the main test endpoint to keep it responsive
-    results = tester.run_complete_test(test_type="quick")
-    
-    # Extract steps from results for frontend compatibility
-    test_steps = [{"id": 1, "status": "OK", "msg": "Clone Successful"}] # Clone successful
-    
-    # Add compilation steps
-    if results.get("compilation", {}).get("details"):
-        test_steps.extend(results["compilation"]["details"])
-    
-    # Add logic test summary as a step
-    logic_summary = results.get("summary", {})
-    logic_status = logic_summary.get("overall_status", "UNKNOWN")
-    
-    # Detailed Steps for each random test case
-    logic_results = results.get("logic_tests", {}).get("results", [])
-    
-    # Sort results to have small tests first
-    # This assumes test_name is sortable or fixed list
-    
-    step_id_counter = 7
-    for res in logic_results:
-        test_name = res.get("test_name", "Unknown")
-        status = res.get("status", "KO")
-        input_count = res.get("number_count", 0)
+    try:
+        logger.info(f"Starting test {test_id} for repo: {request.repo_url}")
         
-        # Format message
-        msg = f"Logic Test: {test_name}"
-        if status != "OK":
-            if res.get("error"):
-                msg += " (Output Error)"
-            elif res.get("validation", {}).get("status") != "OK":
-                msg += f" (Checker: {res.get('validation', {}).get('status')})"
+        # Adım 1: Clone
+        clone_res = git_manager.clone_repo(request.repo_url, test_id)
+        if clone_res["status"] == "FAILURE":
+            logger.error(f"Clone failed for {test_id}")
+            return {"test_id": test_id, "result": {"status": "FAILURE"}, "steps": [{"id": 1, "status": "KO", "msg": "Clone Failed"}]}
+        
+        # Adım 2-6: Makefile ve Derleme Testleri
+        repo_path = clone_res["path"]
+        
+        # Use IntegrationTester to run everything (compilation + logic)
+        tester = PushSwapIntegrationTester(repo_path)
+        # Run in "quick" mode by default for the main test endpoint to keep it responsive
+        results = tester.run_complete_test(test_type="quick")
+        
+        # Extract steps from results for frontend compatibility
+        test_steps = [{"id": 1, "status": "OK", "msg": "Clone Successful"}] # Clone successful
+        
+        # Add compilation steps
+        if results.get("compilation", {}).get("details"):
+            test_steps.extend(results["compilation"]["details"])
+        
+        # Add logic test summary as a step
+        logic_summary = results.get("summary", {})
+        logic_status = logic_summary.get("overall_status", "UNKNOWN")
+        
+        # Detailed Steps for each random test case
+        logic_tests_data = results.get("logic_tests") or {}
+        logic_results = logic_tests_data.get("results", [])
+        
+        # Sort results to have small tests first
+        # This assumes test_name is sortable or fixed list
+        
+        step_id_counter = 7
+        for res in logic_results:
+            test_name = res.get("test_name", "Unknown")
+            status = res.get("status", "KO")
+            input_count = res.get("number_count", 0)
+            
+            # Format message
+            msg = f"Logic Test: {test_name}"
+            if status != "OK":
+                if res.get("error"):
+                    msg += " (Output Error)"
+                elif res.get("validation", {}).get("status") != "OK":
+                    msg += f" (Checker: {res.get('validation', {}).get('status')})"
+                else:
+                    msg += f" (Moves: {res.get('moves')})"
             else:
-                msg += f" (Moves: {res.get('moves')})"
-        else:
-             msg += f" (Passed, {res.get('moves')} moves)"
-             
-        test_steps.append({
-            "id": step_id_counter,
-            "status": status,
-            "msg": msg
-        })
-        step_id_counter += 1
-
-    # LOGGING: detailed failure reasons
-    if logic_status != "SUCCESS":
-        logger.warning(f"Test {test_id} logic failed status: {logic_status}")
-        
+                 msg += f" (Passed, {res.get('moves')} moves)"
+                 
+            test_steps.append({
+                "id": step_id_counter,
+                "status": status,
+                "msg": msg
+            })
+            step_id_counter += 1
+    
         if results.get("compilation", {}).get("status") != "OK":
-             logger.error(f"Test {test_id} compilation failed: {results.get('compilation')}")
+             comp_res = results.get("compilation", {})
+             logger.error(f"Test {test_id} compilation failed.")
+             # Extract error details from the specific failed step if available & log it
+             details = comp_res.get("details", [])
+             for step in details:
+                 if step.get("status") != "OK" and step.get("errors"):
+                     logger.error(f"Step {step['id']} Details:\n{step['errors']}")
+        
+        # LOG ALL RESULTS (SUCCESS OR FAILURE)
+        for res in logic_results:
+             # Determine "Actual" reason
+             actual = "Unknown"
+             if res.get("status") == "OK":
+                 actual = f"OK (Moves: {res.get('moves')})"
+             elif res.get("error"):
+                 actual = f"Error in output (stderr: {res.get('stderr', '')})"
+             elif res.get("validation", {}).get("status") != "OK":
+                 actual = f"Checker: {res.get('validation', {}).get('message', 'KO')}"
+             elif res.get("leak") is False:
+                 actual = "Memory Leak Detected"
+             elif res.get("status") == "KO":
+                 actual = f"KO (Moves: {res.get('moves')})"
              
-        for fail in [f for f in logic_results if f["status"] != "OK"]:
-             logger.warning(f"Test {test_id} Case '{fail['test_name']}' failed. Input count: {fail.get('number_count')}. Status: {fail['status']}")
-             if fail.get('error'): logger.warning(f"  -> Error detected in output")
-    
-    final_status = "SUCCESS" if logic_status == "SUCCESS" else "FAILURE"
-    
-    logger.info(f"Test {test_id} completed with status: {final_status}")
-    
-    return {
-        "test_id": test_id,
-        "result": {
-            "project": clone_res["project"], 
-            "status": final_status,
-            "logic_summary": logic_summary,
-            "grade": results.get("grade")
-        },
-        "steps": test_steps
-    }
+             log_level = logging.INFO if res.get("status") == "OK" else logging.WARNING
+             
+             logger.log(
+                 log_level,
+                 f"\n[TEST DETAIL] Test {test_id}\n"
+                 f"  Case:     {res.get('test_name')}\n"
+                 f"  Input:    {res.get('input')}\n"
+                 f"  Expected: OK (Sorted & Valid Moves)\n"
+                 f"  Actual:   {actual}\n"
+                 f"  Status:   {res['status']}\n"
+             )
+        
+        final_status = "SUCCESS" if logic_status == "SUCCESS" else "FAILURE"
+        
+        logger.info(f"Test {test_id} completed with status: {final_status}")
+        
+        return {
+            "test_id": test_id,
+            "result": {
+                "project": clone_res["project"], 
+                "status": final_status,
+                "logic_summary": logic_summary,
+                "grade": results.get("grade")
+            },
+            "steps": test_steps
+        }
+    finally:
+        # Cleanup logger handler
+        logger.removeHandler(file_handler)
+        file_handler.close()
 
 @app.post("/test/logic")
 async def run_logic_test(request: LogicTestRequest):

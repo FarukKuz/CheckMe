@@ -36,7 +36,9 @@ class Compiler:
         if compile_res.returncode == 0 and os.path.exists(os.path.join(path, expected_name)):
             results.append({"id": 5, "status": "OK"})
         else:
-            results.append({"id": 5, "status": "KO", "msg": "Build failed"})
+            # Capture output
+            error_details = f"Return Code: {compile_res.returncode}\nStdout: {compile_res.stdout[:500]}\nStderr: {compile_res.stderr[:500]}"
+            results.append({"id": 5, "status": "KO", "msg": "Build failed", "errors": error_details})
             return results
 
         relink_res = self.run_command(["make"], path)
