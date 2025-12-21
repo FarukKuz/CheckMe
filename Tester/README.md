@@ -51,9 +51,18 @@ curl http://localhost:8000/health
 ```
 
 ### Viewing Logs
-The service logs all requests and test outcomes to `stdout`. To view them in real-time:
+The service logs all requests to `stdout` (docker logs). 
+
+**Per-Test Logs**:
+Each test generates a dedicated log file inside its storage folder:
+`Storage/{TEST_ID}/test.log` (on your host machine).
+
+This file contains detailed execution logs, compilation errors, and validation reasons for that specific test run.
+
 ```bash
 docker logs -f checkme-tester
+# Or view a specific test log:
+cat Storage/a1b2c3d4/test.log
 ```
 
 ### Manual Testing

@@ -199,17 +199,31 @@ class PushSwapLogicTester:
             
             result = stdout.strip()
             
+            # Debugging: If result is empty, check stderr
+            if not result:
+                if stderr:
+                    result = f"Error: {stderr.strip()}"
+                else:
+                    result = f"Empty output (Exit: {checker_proc.returncode})"
+            
             return {
                 "validated": True,
                 "status": "OK" if result == "OK" else "KO",
                 "message": result,
                 "result": result
             }
+        except subprocess.TimeoutExpired:
+             return {
+                "validated": False,
+                "status": "KO",
+                "message": "Checker Timeout",
+                "result": None
+            }
         except Exception as e:
             return {
                 "validated": False,
                 "status": "ERROR",
-                "message": str(e),
+                "message": f"Exception: {str(e)}",
                 "result": None
             }
     
