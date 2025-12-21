@@ -12,9 +12,9 @@ from pathlib import Path
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent))
 
-from utils.integration_tester import IntegrationTester
+from strategies.push_swap.integration import PushSwapIntegrationTester
 from utils.number_generator import NumberGenerator
-from utils.logic_tester import LogicTester
+from strategies.push_swap.logic import PushSwapLogicTester
 
 
 def print_section(title: str):
@@ -67,7 +67,7 @@ def test_single_repo(repo_path: str, test_type: str = "quick"):
     print_section(f"Testing Repository: {repo_path}")
     
     try:
-        tester = IntegrationTester(repo_path)
+        tester = PushSwapIntegrationTester(repo_path)
         results = tester.run_complete_test(test_type=test_type, seed=42)
         
         # Print compilation results

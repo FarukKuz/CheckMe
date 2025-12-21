@@ -5,13 +5,29 @@ from pydantic import BaseModel
 from typing import Optional, List
 from utils.git_manager import GitManager
 from utils.compiler import Compiler
-from utils.logic_tester import LogicTester
+from strategies.push_swap.logic import PushSwapLogicTester
 from utils.number_generator import NumberGenerator
-from utils.integration_tester import IntegrationTester
+from strategies.push_swap.integration import PushSwapIntegrationTester
+
+import logging
+import time
+from starlette.requests import Request
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("tester")
 
 app = FastAPI()
 git_manager = GitManager()
 compiler = Compiler()
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start_time = time.time()
+    response = await call_next(request)
+    process_time = time.time() - start_time
+    logger.info(f"{request.method} {request.url.path} - Status: {response.status_code} - Time: {process_time:.4f}s")
+    return response
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,25 +53,87 @@ class CustomTestRequest(BaseModel):
 @app.post("/test")
 async def start_test(request: TestRequest):
     test_id = str(uuid.uuid4())[:8]
+    logger.info(f"Starting test {test_id} for repo: {request.repo_url}")
     
     # Adım 1: Clone
     clone_res = git_manager.clone_repo(request.repo_url, test_id)
     if clone_res["status"] == "FAILURE":
-        return {"test_id": test_id, "result": {"status": "FAILURE"}, "steps": [{"id": 1, "status": "KO"}]}
+        logger.error(f"Clone failed for {test_id}")
+        return {"test_id": test_id, "result": {"status": "FAILURE"}, "steps": [{"id": 1, "status": "KO", "msg": "Clone Failed"}]}
     
     # Adım 2-6: Makefile ve Derleme Testleri
     repo_path = clone_res["path"]
-    test_steps = [{"id": 1, "status": "OK"}] # Clone başarılı
     
-    compiler_results = compiler.check_all(repo_path, "push_swap")
-    test_steps.extend(compiler_results)
+    # Use IntegrationTester to run everything (compilation + logic)
+    tester = PushSwapIntegrationTester(repo_path)
+    # Run in "quick" mode by default for the main test endpoint to keep it responsive
+    results = tester.run_complete_test(test_type="quick")
     
-    # Genel durum: Eğer herhangi bir adım KO ise final FAILURE
-    final_status = "SUCCESS" if all(s["status"] == "OK" for s in test_steps) else "FAILURE"
+    # Extract steps from results for frontend compatibility
+    test_steps = [{"id": 1, "status": "OK", "msg": "Clone Successful"}] # Clone successful
+    
+    # Add compilation steps
+    if results.get("compilation", {}).get("details"):
+        test_steps.extend(results["compilation"]["details"])
+    
+    # Add logic test summary as a step
+    logic_summary = results.get("summary", {})
+    logic_status = logic_summary.get("overall_status", "UNKNOWN")
+    
+    # Detailed Steps for each random test case
+    logic_results = results.get("logic_tests", {}).get("results", [])
+    
+    # Sort results to have small tests first
+    # This assumes test_name is sortable or fixed list
+    
+    step_id_counter = 7
+    for res in logic_results:
+        test_name = res.get("test_name", "Unknown")
+        status = res.get("status", "KO")
+        input_count = res.get("number_count", 0)
+        
+        # Format message
+        msg = f"Logic Test: {test_name}"
+        if status != "OK":
+            if res.get("error"):
+                msg += " (Output Error)"
+            elif res.get("validation", {}).get("status") != "OK":
+                msg += f" (Checker: {res.get('validation', {}).get('status')})"
+            else:
+                msg += f" (Moves: {res.get('moves')})"
+        else:
+             msg += f" (Passed, {res.get('moves')} moves)"
+             
+        test_steps.append({
+            "id": step_id_counter,
+            "status": status,
+            "msg": msg
+        })
+        step_id_counter += 1
+
+    # LOGGING: detailed failure reasons
+    if logic_status != "SUCCESS":
+        logger.warning(f"Test {test_id} logic failed status: {logic_status}")
+        
+        if results.get("compilation", {}).get("status") != "OK":
+             logger.error(f"Test {test_id} compilation failed: {results.get('compilation')}")
+             
+        for fail in [f for f in logic_results if f["status"] != "OK"]:
+             logger.warning(f"Test {test_id} Case '{fail['test_name']}' failed. Input count: {fail.get('number_count')}. Status: {fail['status']}")
+             if fail.get('error'): logger.warning(f"  -> Error detected in output")
+    
+    final_status = "SUCCESS" if logic_status == "SUCCESS" else "FAILURE"
+    
+    logger.info(f"Test {test_id} completed with status: {final_status}")
     
     return {
         "test_id": test_id,
-        "result": {"project": clone_res["project"], "status": final_status},
+        "result": {
+            "project": clone_res["project"], 
+            "status": final_status,
+            "logic_summary": logic_summary,
+            "grade": results.get("grade")
+        },
         "steps": test_steps
     }
 
@@ -66,7 +144,7 @@ async def run_logic_test(request: LogicTestRequest):
     Tests include: execution, validation with checker, memory leaks, and performance.
     """
     try:
-        tester = LogicTester(request.repo_path)
+        tester = PushSwapLogicTester(request.repo_path)
         number_gen = NumberGenerator(seed=request.seed)
         
         test_cases = {}
@@ -134,7 +212,7 @@ async def run_custom_test(request: CustomTestRequest):
     Run a custom test with specific numbers.
     """
     try:
-        tester = LogicTester(request.repo_path)
+        tester = PushSwapLogicTester(request.repo_path)
         result = tester.run_single_test(request.numbers, request.test_name)
         
         return {
@@ -194,7 +272,7 @@ async def run_integration_test(request: LogicTestRequest):
     Run complete integration test: compilation + logic tests + grading.
     """
     try:
-        tester = IntegrationTester(request.repo_path)
+        tester = PushSwapIntegrationTester(request.repo_path)
         results = tester.run_complete_test(
             test_type=request.test_type,
             seed=request.seed
