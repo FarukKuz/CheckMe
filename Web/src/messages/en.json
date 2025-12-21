@@ -7,5 +7,20 @@
     "status": "Status",
     "project": "Project",
     "date": "Date"
+  },
+  "Virtualizator": {
+    "title": "Push Swap Virtualizator",
+    "repo_label": "Repository URL",
+    "count_label": "Number Count",
+    "speed_label": "Animation Speed",
+    "generate": "Generate & Run",
+    "visualize": "Visualize",
+    "play": "Play",
+    "pause": "Pause",
+    "reset": "Reset",
+    "step_forward": "Step Forward",
+    "step_back": "Step Back",
+    "moves": "Moves",
+    "status": "Status"
   }
 }

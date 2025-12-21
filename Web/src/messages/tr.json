@@ -7,5 +7,20 @@
     "status": "Durum",
     "project": "Proje",
     "date": "Tarih"
+  },
+  "Virtualizator": {
+    "title": "Push Swap Görselleştirici",
+    "repo_label": "Repo URL",
+    "count_label": "Sayı Adedi",
+    "speed_label": "Animasyon Hızı",
+    "generate": "Oluştur ve Çalıştır",
+    "visualize": "Görselleştir",
+    "play": "Oynat",
+    "pause": "Durdur",
+    "reset": "Sıfırla",
+    "step_forward": "İleri Adım",
+    "step_back": "Geri Adım",
+    "moves": "Hamleler",
+    "status": "Durum"
   }
 }
