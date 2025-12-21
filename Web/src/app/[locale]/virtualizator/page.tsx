@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Toaster, toast } from "sonner";
+import Navbar from "@/components/layout/Navbar";
+import Sidebar from "@/components/layout/Sidebar";
 import VisualizerControls from "@/components/Virtualizator/VisualizerControls";
 import StackVisualizer from "@/components/Virtualizator/StackVisualizer";
 import { usePushSwap } from "@/components/Virtualizator/usePushSwap";
@@ -16,87 +18,87 @@ export default function VirtualizatorPage() {
     const [count, setCount] = useState(10);
     const [isGenerating, setIsGenerating] = useState(false);
 
+    // Test/Repo Info
+    const [testInfo, setTestInfo] = useState<{ owner?: string, name?: string, id?: string } | null>(null);
+
     // Constants for visualization
     const [maxVal, setMaxVal] = useState(100);
     const [minVal, setMinVal] = useState(0);
 
-    const handleGenerate = async () => {
+    const handleGenerateAndRun = async () => {
+        // (Keep existing logic - omitted for brevity in thought process but will include in write)
+        // Copying logic from previous step
+        if (!repoUrl) {
+            toast.error("Please enter a repository (owner/repo)");
+            return;
+        }
+
+        // 1. URL/Input Parsing
+        let finalUrl = repoUrl.trim();
+        let owner = "Unknown";
+        let name = "Project";
+
+        if (!finalUrl.startsWith("http")) {
+            // Assume owner/repo format
+            if (finalUrl.includes("/")) {
+                const parts = finalUrl.split("/");
+                owner = parts[0];
+                name = parts[1];
+                finalUrl = `https://github.com/${finalUrl}`;
+            } else {
+                name = finalUrl;
+                finalUrl = `https://github.com/${finalUrl}`;
+            }
+        } else {
+            // Extract info from URL
+            const parts = finalUrl.replace("https://github.com/", "").split("/");
+            if (parts.length >= 2) {
+                owner = parts[0];
+                name = parts[1];
+            }
+        }
+
         setIsGenerating(true);
         logic.setIsPlaying(false);
 
         try {
-            // 1. Generate Numbers
+            // 2. Generate Numbers
             const genRes = await fetch(`http://localhost:8000/test/generate/${count}`);
             if (!genRes.ok) throw new Error("Failed to generate numbers");
             const genData = await genRes.json();
             const numbersStr = genData.numbers;
             const numbersArr = numbersStr.split(" ").map(Number);
 
-            // Set min/max for visualization scaling
             setMaxVal(Math.max(...numbersArr));
             setMinVal(Math.min(...numbersArr));
 
-            // 2. Run Algorithm
-            const customRes = await fetch("http://localhost:8000/test/custom", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    repo_path: "temp_repo", // Backend might expect this, but for custom test with URL input we might need a different flow or first clone. 
-                    // WAIT: The backend requires a cloned repo path. 
-                    // If the user enters a URL, we first need to clone it or reuse an existing test ID.
-                    // This is a missing piece in the requirements. 
-                    // For now, let's assume the user has run a test before OR we need to trigger a quick clone/test first.
-
-                    // Workaround: We will use the 'repo_url' to trigger a clone if we don't have a path.
-                    // Actually, let's check the API again. POST /test returns a test_id.
-                    // We shoud probably call POST /test first to get a test_id and path.
-                })
-            });
-
-            // Let's refine the flow later. For now, assuming we use the existing logical testers.
-
-        } catch (error) {
-            toast.error("Error occurred");
-            console.error(error);
-        } finally {
-            setIsGenerating(false);
-        }
-    };
-
-    // CORRECT FLOW IMPLEMENTATION:
-    const handleGenerateAndRun = async () => {
-        if (!repoUrl) {
-            toast.error("Please enter a repository URL");
-            return;
-        }
-
-        setIsGenerating(true);
-        logic.setIsPlaying(false);
-
-        try {
-            // 1. Generate Numbers
-            const genRes = await fetch(`http://localhost:8000/test/generate/${count}`);
-            const genData = await genRes.json();
-            const numbersStr = genData.numbers;
-            const numbersArr = numbersStr.split(" ").map(Number);
-
-            setMaxVal(Math.max(...numbersArr));
-            setMinVal(Math.min(...numbersArr));
-
-            // 2. Clone & Compile (using the /test endpoint)
-            // This ensures we have a valid repo path
+            // 3. Clone & Compile
             const testRes = await fetch("http://localhost:8000/test", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ repo_url: repoUrl })
+                body: JSON.stringify({ repo_url: finalUrl })
             });
 
-            if (!testRes.ok) throw new Error("Failed to clone/compile repository");
+            if (!testRes.ok) throw new Error("Backend connection failed during clone");
             const testData = await testRes.json();
-            const testId = testData.test_id;
-            const repoPath = `/app/storage/${testId}`; // Based on backend logic
 
-            // 3. Run Custom Test with generated numbers
+            if (testData.result && testData.result.status === "FAILURE") {
+                const failStep = testData.steps.find((s: any) => s.status !== "OK");
+                throw new Error(failStep ? failStep.msg : "Clone/Compile Failed");
+            }
+
+            const testId = testData.test_id;
+            // FIX: git_manager clones to /app/storage/{test_id}/{project_name}
+            // 'name' is extracted from the repo URL earlier
+            const repoPath = `/app/storage/${testId}/${name}`;
+
+            setTestInfo({
+                owner: owner.toUpperCase(),
+                name: name.toUpperCase(),
+                id: testId
+            });
+
+            // 4. Run Custom Test
             const runRes = await fetch("http://localhost:8000/test/custom", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -107,69 +109,68 @@ export default function VirtualizatorPage() {
                 })
             });
 
-            if (!runRes.ok) throw new Error("Failed to run push_swap");
+            if (!runRes.ok) throw new Error("Backend connection failed during exec");
             const runData = await runRes.json();
 
             if (!runData.success) {
-                toast.error("push_swap failed: " + (runData.result.stderr || "Unknown error"));
-                return;
+                if (runData.result && runData.result.output && (runData.result.moves > 0 || runData.result.output.length > 5)) {
+                    toast.warning(`Algorithm failed or unsorted (Status: ${runData.result.status}), but visualizing moves.`);
+                } else {
+                    throw new Error(runData.result ? (runData.result.stderr || "Execution Error") : "Unknown Error");
+                }
             }
 
             const rawOutput = runData.result.output;
-            // Parse moves (split by newline, trim)
-            const movesList = rawOutput.trim().split("\n").map(((m: string) => m.trim())).filter((m: string) => m);
+            const movesList = rawOutput.trim().split("\n")
+                .map((m: string) => m.trim())
+                .filter((m: string) => m && m.length < 5);
 
-            // Initialize Visualization
             logic.initialize(numbersArr, movesList);
             toast.success(`Loaded ${movesList.length} moves!`);
 
-        } catch (err) {
+        } catch (err: any) {
             console.error(err);
-            toast.error("Operation failed. Check console.");
+            toast.error(err.message || "Operation failed");
         } finally {
             setIsGenerating(false);
         }
     }
 
     return (
-        <div className="min-h-screen bg-black text-white p-8 font-sans">
-            <Toaster richColors position="top-right" />
+        <div className="flex flex-col h-screen w-screen bg-[#F8F9FB] dark:bg-black overflow-hidden font-sans text-black dark:text-white">
+            <Navbar />
 
-            <div className="max-w-6xl mx-auto space-y-8">
-                {/* Header */}
-                <div>
-                    <h1 className="text-3xl font-bold bg-gradient-to-r from-green-400 to-blue-500 bg-clip-text text-transparent">
-                        {t("title")}
-                    </h1>
-                    <p className="text-gray-400 mt-2">
-                        Visualize your sorting algorithm in real-time.
-                    </p>
-                </div>
+            <div className="flex flex-1 w-full overflow-hidden">
 
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-                    {/* Left Panel: Controls */}
-                    <div className="lg:col-span-1">
-                        <VisualizerControls
-                            repoUrl={repoUrl}
-                            setRepoUrl={setRepoUrl}
-                            count={count}
-                            setCount={setCount}
-                            speed={logic.speed}
-                            setSpeed={logic.setSpeed}
-                            onGenerate={handleGenerateAndRun}
-                            isPlaying={logic.isPlaying}
-                            onPlayPause={() => logic.setIsPlaying(!logic.isPlaying)}
-                            onReset={logic.reset}
-                            onStepForward={logic.stepForward}
-                            onStepBack={logic.stepBack}
-                            isGenerating={isGenerating}
-                            maxSteps={logic.moves.length}
-                            currentStep={logic.currentStep}
-                        />
-                    </div>
+                {/* Reusing Sidebar with custom children */}
+                <Sidebar
+                    showDefaultInput={false} // We provide our own inputs via VisualizerControls
+                    titleKey="Virtualizator"
+                    descKey="Repo linkini girin, sayı adedini seçin ve algoritmanızı görselleştirin."
+                >
+                    <VisualizerControls
+                        repoUrl={repoUrl}
+                        setRepoUrl={setRepoUrl}
+                        count={count}
+                        setCount={setCount}
+                        speed={logic.speed}
+                        setSpeed={logic.setSpeed}
+                        onGenerate={handleGenerateAndRun}
+                        isPlaying={logic.isPlaying}
+                        onPlayPause={() => logic.setIsPlaying(!logic.isPlaying)}
+                        onReset={logic.reset}
+                        onStepForward={logic.stepForward}
+                        onStepBack={logic.stepBack}
+                        isGenerating={isGenerating}
+                        maxSteps={logic.moves.length}
+                        currentStep={logic.currentStep}
+                        testInfo={testInfo}
+                    />
+                </Sidebar>
 
-                    {/* Right Panel: Visualization */}
-                    <div className="lg:col-span-3 space-y-4">
+                {/* Main Scrolling Area - Only Visualization */}
+                <main className="flex-1 p-10 overflow-y-auto bg-[#F8F9FB] dark:bg-black custom-scrollbar">
+                    <div className="max-w-6xl mx-auto space-y-8 h-full flex flex-col justify-center">
                         <StackVisualizer
                             stackA={logic.stackA}
                             stackB={logic.stackB}
@@ -177,20 +178,23 @@ export default function VirtualizatorPage() {
                             minVal={minVal}
                         />
 
-                        {/* Moves Log (Optional) */}
-                        <div className="bg-white/5 rounded-lg p-4 h-32 overflow-y-auto font-mono text-xs text-gray-400 flex flex-wrap content-start gap-2">
+                        {/* Moves Log at bottom */}
+                        <div className="bg-white rounded-xl shadow-sm dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-4 h-32 overflow-y-auto font-mono text-xs text-zinc-500 flex flex-wrap content-start gap-2">
                             {logic.moves.map((m, i) => (
                                 <span
                                     key={i}
-                                    className={`px-2 py-1 rounded ${i === logic.currentStep - 1 ? 'bg-green-500/20 text-green-400' : 'bg-white/5'}`}
+                                    className={`px-2 py-1 rounded transition-colors ${i === logic.currentStep - 1
+                                        ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 font-bold border border-blue-200 dark:border-blue-800'
+                                        : 'bg-zinc-50 dark:bg-zinc-800/50 text-zinc-400'
+                                        }`}
                                 >
                                     {m}
                                 </span>
                             ))}
-                            {logic.moves.length === 0 && <span>No moves loaded yet.</span>}
+                            {logic.moves.length === 0 && <span className="text-zinc-300 italic">No moves loaded yet.</span>}
                         </div>
                     </div>
-                </div>
+                </main>
             </div>
         </div>
     );

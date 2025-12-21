@@ -22,8 +22,10 @@ class PushSwapIntegrationTester:
         """
         self.repo_path = repo_path
         self.compiler = Compiler()
-        # Use renamed class
-        self.logic_tester = PushSwapLogicTester(repo_path)
+        # IMPORTANT: Do NOT initialize logic_tester here!
+        # It runs _locate_executable which fails if binary doesn't exist yet.
+        # We defer initialization until AFTER compilation succeeds.
+        self.logic_tester = None
         self.number_generator = NumberGenerator()
     
     def run_complete_test(self, test_type: str = "full", seed: int = None) -> Dict:
@@ -60,7 +62,11 @@ class PushSwapIntegrationTester:
             results["summary"]["overall_status"] = "COMPILATION_FAILED"
             return results
         
-        # Phase 2: Logic Tests
+        # Phase 2: Initialize Logic Tester AFTER compilation succeeds
+        # This is the fix for "push_swap executable not found" error
+        self.logic_tester = PushSwapLogicTester(self.repo_path)
+        
+        # Phase 3: Logic Tests
         test_cases = self._get_test_cases(test_type)
         logic_results = self.logic_tester.run_test_suite(test_cases)
         
@@ -180,6 +186,16 @@ class PushSwapIntegrationTester:
             "performance_score": f"{score}/{max_score}" if max_score > 0 else "N/A",
             "reason": self._grade_reason(grade, pass_rate, memory_safe, total_tests)
         }
+
+    def run_custom_execution(self, numbers: str) -> Dict:
+        """
+        Run virtualizator execution logic (no full validation).
+        Assumes compilation has already been done externally.
+        """
+        # Lazy init: if logic_tester is None, create it now
+        if self.logic_tester is None:
+            self.logic_tester = PushSwapLogicTester(self.repo_path)
+        return self.logic_tester.run_virtualizator_test(numbers)
     
     def _grade_reason(self, grade: str, pass_rate: float, memory_safe: int, total: int) -> str:
         """Generate human-readable grade reason."""
