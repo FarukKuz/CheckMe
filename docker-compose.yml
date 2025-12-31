@@ -10,7 +10,6 @@ services:
     volumes:
       - ./Web:/app
       - /app/node_modules
-      - ./Storage:/app/storage
     environment:
       - NODE_ENV=development
     restart: always

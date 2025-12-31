@@ -41,7 +41,7 @@ export default function VisualizerControls({
     currentStep,
     testInfo,
 }: VisualizerControlsProps) {
-    const t = useTranslations("Virtualizator");
+    const t = useTranslations("Visualizer");
 
     return (
         <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-zinc-100 dark:border-zinc-800 shadow-sm flex flex-col gap-6">
@@ -150,8 +150,8 @@ export default function VisualizerControls({
                         onClick={onPlayPause}
                         disabled={maxSteps === 0}
                         className={`p-3 rounded-xl transition-all shadow-lg flex justify-center ${isPlaying
-                                ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20 text-white'
-                                : 'bg-green-500 hover:bg-green-600 shadow-green-500/20 text-white'
+                            ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20 text-white'
+                            : 'bg-green-500 hover:bg-green-600 shadow-green-500/20 text-white'
                             } disabled:opacity-50 disabled:shadow-none disabled:bg-zinc-200`}
                         title={isPlaying ? t("pause") : t("play")}
                     >

@@ -5,12 +5,12 @@ import { useTranslations } from "next-intl";
 import { Toaster, toast } from "sonner";
 import Navbar from "@/components/layout/Navbar";
 import Sidebar from "@/components/layout/Sidebar";
-import VisualizerControls from "@/components/Virtualizator/VisualizerControls";
-import StackVisualizer from "@/components/Virtualizator/StackVisualizer";
-import { usePushSwap } from "@/components/Virtualizator/usePushSwap";
+import VisualizerControls from "@/components/Visualizer/VisualizerControls";
+import StackVisualizer from "@/components/Visualizer/StackVisualizer";
+import { usePushSwap } from "@/components/Visualizer/usePushSwap";
 
-export default function VirtualizatorPage() {
-    const t = useTranslations("Virtualizator");
+export default function VisualizerPage() {
+    const t = useTranslations("Visualizer");
     const logic = usePushSwap();
 
     // User Inputs
@@ -105,7 +105,7 @@ export default function VirtualizatorPage() {
                 body: JSON.stringify({
                     repo_path: repoPath,
                     numbers: numbersStr,
-                    test_name: "virtualizator_run"
+                    test_name: "visualizer_run"
                 })
             });
 
@@ -145,8 +145,8 @@ export default function VirtualizatorPage() {
                 {/* Reusing Sidebar with custom children */}
                 <Sidebar
                     showDefaultInput={false} // We provide our own inputs via VisualizerControls
-                    titleKey="Virtualizator"
-                    descKey="Repo linkini girin, sayı adedini seçin ve algoritmanızı görselleştirin."
+                    titleKey="Visualizer"
+                    descKey="visualizer_desc"
                 >
                     <VisualizerControls
                         repoUrl={repoUrl}

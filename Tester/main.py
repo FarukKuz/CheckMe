@@ -261,13 +261,13 @@ async def run_custom_test(request: CustomTestRequest):
     Run a custom test with specific numbers.
     """
     try:
-        # Setup Virtualizator Logging
-        log_file = os.path.join(request.repo_path, "virtualizator.log")
+        # Setup Visualizer Logging
+        log_file = os.path.join(request.repo_path, "visualizer.log")
         file_handler = logging.FileHandler(log_file)
-        file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] Virtualizator: %(message)s"))
+        file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] Visualizer: %(message)s"))
         logger.addHandler(file_handler)
 
-        logger.info(f"Running Virtualizator test: {request.test_name}")
+        logger.info(f"Running Visualizer test: {request.test_name}")
         
         tester = PushSwapLogicTester(request.repo_path)
         result = tester.run_single_test(request.numbers, request.test_name)
@@ -335,7 +335,7 @@ async def run_integration_test(request: LogicTestRequest):
         # Run the test
         tester = PushSwapIntegrationTester(request.repo_path)
         
-        # Use new Virtualizator-specific method
+        # Use new Visualizer-specific method
         # Assuming request.numbers is available for custom execution,
         # but LogicTestRequest does not have 'numbers'.
         # This part of the instruction seems to be for a different request type or context.
@@ -350,12 +350,12 @@ async def run_integration_test(request: LogicTestRequest):
         grade = tester.get_grade(results)
         results["grade"] = grade
         
-        # Log to virtualizator specific file if possible, or main logger
+        # Log to visualizer specific file if possible, or main logger
         # The logic.py logging already handles logging to file if configured, 
         # but here we can add a high level log
         # This log line was part of the instruction's provided code block,
         # but 'result' is not defined here, 'results' is.
-        # logger.info(f"Virtualizator Result: Status={result['status']}, Moves={result.get('moves', 0)}")
+        # logger.info(f"Visualizer Result: Status={result['status']}, Moves={result.get('moves', 0)}")
         
         return results
     

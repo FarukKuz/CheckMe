@@ -21,8 +21,8 @@ export default function Navbar() {
           <Link href={`/${pathname.split('/')[1] || 'en'}`} className={`flex items-center gap-2 px-1 border-b-2 font-bold text-sm h-full transition-all ${pathname === '/' || pathname.endsWith('/en') || pathname.endsWith('/tr') ? 'border-blue-600 text-blue-600' : 'border-transparent text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'}`}>
             <LayoutDashboard size={18} /> Dashboard
           </Link>
-          <Link href={`/${pathname.split('/')[1] || 'en'}/virtualizator`} className={`flex items-center gap-2 px-1 border-b-2 font-bold text-sm h-full transition-all ${pathname.includes('/virtualizator') ? 'border-blue-600 text-blue-600' : 'border-transparent text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'}`}>
-            <Box size={18} /> Virtualizator
+          <Link href={`/${pathname.split('/')[1] || 'en'}/visualizer`} className={`flex items-center gap-2 px-1 border-b-2 font-bold text-sm h-full transition-all ${pathname.includes('/visualizer') ? 'border-blue-600 text-blue-600' : 'border-transparent text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'}`}>
+            <Box size={18} /> Visualizer
           </Link>
         </nav>
       </div>
@@ -32,8 +32,8 @@ export default function Navbar() {
         <Link
           href="/tr"
           className={`px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive('tr')
-              ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
-              : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+            ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
+            : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
             }`}
         >
           TR
@@ -41,8 +41,8 @@ export default function Navbar() {
         <Link
           href="/en"
           className={`px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive('en')
-              ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
-              : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+            ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
+            : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
             }`}
         >
           EN

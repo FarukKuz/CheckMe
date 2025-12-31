@@ -6,9 +6,14 @@
     "start_test": "Testi Başlat",
     "status": "Durum",
     "project": "Proje",
-    "date": "Tarih"
+    "date": "Tarih",
+    "waiting_repo": "Repo bekleniyor...",
+    "new_evaluation": "Yeni Değerlendirme",
+    "Visualizer": "Görselleştirici",
+    "sidebar_desc": "Repo linkini girin ve süreci terminalden izleyin.",
+    "visualizer_desc": "Repo linkini girin, sayı adedini seçin ve algoritmanızı görselleştirin."
   },
-  "Virtualizator": {
+  "Visualizer": {
     "title": "Push Swap Görselleştirici",
     "repo_label": "Repo URL",
     "count_label": "Sayı Adedi",

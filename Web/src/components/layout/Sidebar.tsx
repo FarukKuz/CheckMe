@@ -26,7 +26,7 @@ export default function Sidebar({
   terminalLogs = [],
   terminalEndRef = { current: null },
   titleKey = 'new_evaluation',
-  descKey = 'Repo linkini girin ve süreci terminalden izleyin.',
+  descKey = 'sidebar_desc',
   children,
   showDefaultInput = true
 }: SidebarProps) {
@@ -40,7 +40,7 @@ export default function Sidebar({
             {t(titleKey) || titleKey}
           </h3>
           <p className="text-xs text-zinc-500 leading-relaxed">
-            {descKey}
+            {t(descKey) || descKey}
           </p>
         </div>
 

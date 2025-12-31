@@ -6,10 +6,15 @@
     "start_test": "Start Test",
     "status": "Status",
     "project": "Project",
-    "date": "Date"
+    "date": "Date",
+    "waiting_repo": "Waiting for repository...",
+    "new_evaluation": "New Evaluation",
+    "Visualizer": "Visualizer",
+    "sidebar_desc": "Enter the repo link and monitor the process from terminal.",
+    "visualizer_desc": "Enter the repo link, select number count and visualize your algorithm."
   },
-  "Virtualizator": {
-    "title": "Push Swap Virtualizator",
+  "Visualizer": {
+    "title": "Push Swap Visualizer",
     "repo_label": "Repository URL",
     "count_label": "Number Count",
     "speed_label": "Animation Speed",

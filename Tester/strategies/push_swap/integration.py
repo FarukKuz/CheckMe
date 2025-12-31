@@ -189,13 +189,13 @@ class PushSwapIntegrationTester:
 
     def run_custom_execution(self, numbers: str) -> Dict:
         """
-        Run virtualizator execution logic (no full validation).
+        Run visualizer execution logic (no full validation).
         Assumes compilation has already been done externally.
         """
         # Lazy init: if logic_tester is None, create it now
         if self.logic_tester is None:
             self.logic_tester = PushSwapLogicTester(self.repo_path)
-        return self.logic_tester.run_virtualizator_test(numbers)
+        return self.logic_tester.run_visualizer_test(numbers)
     
     def _grade_reason(self, grade: str, pass_rate: float, memory_safe: int, total: int) -> str:
         """Generate human-readable grade reason."""

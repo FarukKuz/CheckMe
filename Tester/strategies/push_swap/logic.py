@@ -336,8 +336,8 @@ class PushSwapLogicTester:
         
         return results
 
-    def run_virtualizator_test(self, numbers: str) -> Dict:
-        """Special method for Virtualizator."""
+    def run_visualizer_test(self, numbers: str) -> Dict:
+        """Special method for Visualizer."""
         if not self.push_swap_path:
              return {"status": "FAILURE", "moves": 0, "output": "", "stderr": "No executable"}
         
