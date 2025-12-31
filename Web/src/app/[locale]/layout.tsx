@@ -1,6 +1,7 @@
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages } from 'next-intl/server';
 import { Toaster } from 'sonner';
+import { ThemeProvider } from '@/components/ThemeProvider';
 import "./globals.css";
 
 export default async function LocaleLayout({
@@ -14,20 +15,20 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale}>
+    <html lang={locale} className="dark">
       <body className="bg-zinc-50 dark:bg-black antialiased">
-        <NextIntlClientProvider messages={messages}>
-          {
-          }
-          {children}
-          
-          <Toaster 
-            position="bottom-right" 
-            richColors 
-            closeButton
-            theme="inherit"
-          />
-        </NextIntlClientProvider>
+        <ThemeProvider>
+          <NextIntlClientProvider messages={messages}>
+            {children}
+
+            <Toaster
+              position="bottom-right"
+              richColors
+              closeButton
+              theme="system"
+            />
+          </NextIntlClientProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

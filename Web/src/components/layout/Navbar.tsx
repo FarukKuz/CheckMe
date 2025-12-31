@@ -1,10 +1,12 @@
 'use client';
-import { LayoutDashboard, Box } from 'lucide-react';
+import { LayoutDashboard, Box, Sun, Moon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTheme } from '@/components/ThemeProvider';
 
 export default function Navbar() {
   const pathname = usePathname();
+  const { theme, setTheme } = useTheme();
 
   // Aktif dil kontrolü için yardımcı fonksiyon
   const isActive = (locale: string) => pathname.includes(`/${locale}`);
@@ -27,27 +29,54 @@ export default function Navbar() {
         </nav>
       </div>
 
-      {/* Dil Seçici - Düzeltilmiş Hali */}
-      <div className="flex bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl text-[11px] font-bold shadow-inner border border-zinc-200/50 dark:border-zinc-700/50">
-        <Link
-          href="/tr"
-          className={`px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive('tr')
-            ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
-            : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-            }`}
-        >
-          TR
-        </Link>
-        <Link
-          href="/en"
-          className={`px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive('en')
-            ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
-            : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-            }`}
-        >
-          EN
-        </Link>
+      <div className="flex items-center gap-3">
+        {/* Tema Seçici */}
+        <div className="flex bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl shadow-inner border border-zinc-200/50 dark:border-zinc-700/50">
+          <button
+            onClick={() => setTheme('light')}
+            className={`p-1.5 rounded-lg transition-all duration-200 ${theme === 'light'
+              ? 'bg-white dark:bg-zinc-700 text-amber-500 shadow-sm'
+              : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'
+              }`}
+            title="Aydınlık Mod"
+          >
+            <Sun size={16} />
+          </button>
+          <button
+            onClick={() => setTheme('dark')}
+            className={`p-1.5 rounded-lg transition-all duration-200 ${theme === 'dark'
+              ? 'bg-white dark:bg-zinc-700 text-blue-500 shadow-sm'
+              : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'
+              }`}
+            title="Koyu Mod"
+          >
+            <Moon size={16} />
+          </button>
+        </div>
+
+        {/* Dil Seçici */}
+        <div className="flex bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl text-[11px] font-bold shadow-inner border border-zinc-200/50 dark:border-zinc-700/50">
+          <Link
+            href="/tr"
+            className={`px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive('tr')
+              ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
+              : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+              }`}
+          >
+            TR
+          </Link>
+          <Link
+            href="/en"
+            className={`px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive('en')
+              ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
+              : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+              }`}
+          >
+            EN
+          </Link>
+        </div>
       </div>
     </header>
   );
 }
+
