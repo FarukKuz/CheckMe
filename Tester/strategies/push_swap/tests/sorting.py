@@ -47,6 +47,9 @@ class IdentityTest(SortingTest):
     def __init__(self, count: int):
         super().__init__(f"Identity (Sorted) {count}", count, already_sorted=True)
 
+    def get_expected(self) -> str:
+        return ""  # Sorted input = no moves needed
+
     def validate(self, return_code: int, stdout: str, stderr: str, moves: int) -> Dict[str, Any]:
         res = super().validate(return_code, stdout, stderr, moves)
         if res["status"] != "OK": return res

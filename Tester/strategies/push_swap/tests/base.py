@@ -34,3 +34,10 @@ class BaseTest(ABC):
 
     def get_name(self) -> str:
         return self.name
+
+    def get_expected(self) -> str:
+        """
+        Returns the expected output from checker_linux.
+        For sorting tests: 'OK' if sorted correctly.
+        """
+        return "OK"

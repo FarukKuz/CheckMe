@@ -24,25 +24,9 @@ class PushSwapLogicTester:
         self.checker_path = self._locate_checker()
         self.valgrind_suppressions = os.path.join(os.path.dirname(__file__), "valgrind.supp")
         
-        # Initialize Test Registry for new modular tests
-        self.tests: List[BaseTest] = [
-            # Error Tests
-            OverflowTest(),
-            DuplicateTest(),
-            InvalidInputTest(),
-            MaxIntTest(),
-            
-            # Correctness Tests
-            IdentityTest(5),
-            ReverseTest(5),
-            RandomSortingTest(3),
-            RandomSortingTest(5),
-            RandomSortingTest(100),
-            
-            # Performance Tests
-            Perf100Test(),
-            Perf500Test(),
-        ]
+        
+        # Initialize Test Registry for new modular tests - Initially Empty
+        self.tests: List[BaseTest] = []
 
     def _locate_executable(self, name: str, path: str) -> str:
         target = os.path.join(path, name)
@@ -111,6 +95,43 @@ class PushSwapLogicTester:
     def _check_error(self, output: str) -> bool:
         error_indicators = ["Error", "error", "ERROR", "invalid", "Invalid"]
         return any(indicator in output for indicator in error_indicators)
+
+    def prepare_tests(self, test_type: str = "full", seed: int = None):
+        """
+        Prepare the list of tests to run based on the test type.
+        """
+        self.tests = []
+        
+        # Always run error tests for full or verification
+        if test_type in ["full", "quick"]:
+            self.tests.extend([
+                OverflowTest(),
+                DuplicateTest(),
+                InvalidInputTest(),
+                MaxIntTest(),
+            ])
+
+        # Correctness Tests
+        if test_type == "quick":
+            self.tests.extend([
+                IdentityTest(5),
+                RandomSortingTest(3, seed),
+                RandomSortingTest(5, seed),
+            ])
+        elif test_type == "full":
+            self.tests.extend([
+                IdentityTest(5),
+                ReverseTest(5),
+                RandomSortingTest(3, seed),
+                RandomSortingTest(5, seed),
+                RandomSortingTest(100, seed),
+                RandomSortingTest(500, seed),
+            ])
+        elif test_type == "performance":
+            self.tests.extend([
+                Perf100Test(),
+                Perf500Test(),
+            ])
 
     # ========== LEGACY METHODS FOR BACKWARD COMPATIBILITY ==========
 
@@ -257,19 +278,44 @@ class PushSwapLogicTester:
         
         validation_result = test.validate(returncode, stdout, stderr, moves)
         
-        if validation_result["status"] == "OK" and hasattr(test, "name") and ("Random" in test.name or "Identity" in test.name):
+        if validation_result["status"] == "OK" and hasattr(test, "name") and ("Random" in test.name or "Identity" in test.name or "Reverse" in test.name):
              checker_res = self.validate_with_checker(args, stdout)
              if checker_res["status"] != "OK":
                  validation_result = checker_res
         
+        
         leak_res = self.check_memory_leaks(args)
         
+        # Determine display output based on test type
+        # Error tests: show stderr (should contain "Error")
+        # Identity/Sorted tests: show empty or moves
+        # Sorting tests: show checker result (OK/KO)
+        expected = test.get_expected()
+        
+        if expected == "Error":
+            # Error management tests - show stderr
+            display_output = stderr.strip() if "Error" in stderr else stdout.strip()
+        elif expected == "":
+            # Identity/Sorted tests - show empty or actual moves
+            display_output = "" if moves == 0 else f"{moves} hamle"
+        else:
+            # Sorting tests - show checker result
+            checker_result = validation_result.get("message", validation_result["status"])
+            if validation_result["status"] == "OK":
+                display_output = "OK"
+            else:
+                display_output = checker_result if checker_result else "KO"
+
         return {
             "test_name": test.get_name(),
             "status": validation_result["status"],
+            "input": " ".join(args),
+            "expected": test.get_expected(),
+            # Use 'output' field for the main result string to show in table
+            "output": display_output, 
             "number_count": len(args),
             "moves": moves,
-            "output": stdout,
+            "raw_output": stdout, # Keep raw stdout if needed
             "stderr": stderr,
             "validation": validation_result,
             "leak": not leak_res.get("has_leaks", True),

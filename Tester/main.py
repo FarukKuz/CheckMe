@@ -171,6 +171,19 @@ async def start_test(request: TestRequest):
         
         logger.info(f"Test {test_id} completed with status: {final_status}")
         
+        # Separate standard checks (steps 1-6) from logic test steps (7+)
+        standard_checks = [step for step in test_steps if step["id"] <= 6]
+        
+        # Build logicTests array for the table with INPUT, EXPECTED, OUTPUT, RESULT
+        logic_tests_for_table = []
+        for res in logic_results:
+            logic_tests_for_table.append({
+                "input": res.get("input", ""),
+                "expected": res.get("expected", "OK (Sorted & Valid)"),
+                "output": res.get("output", res.get("stderr", "")),
+                "status": res.get("status", "KO")
+            })
+        
         return {
             "test_id": test_id,
             "result": {
@@ -179,7 +192,8 @@ async def start_test(request: TestRequest):
                 "logic_summary": logic_summary,
                 "grade": results.get("grade")
             },
-            "steps": test_steps
+            "steps": standard_checks,
+            "logicTests": logic_tests_for_table
         }
     finally:
         # Cleanup logger handler

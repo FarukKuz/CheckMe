@@ -67,8 +67,10 @@ class PushSwapIntegrationTester:
         self.logic_tester = PushSwapLogicTester(self.repo_path)
         
         # Phase 3: Logic Tests
-        test_cases = self._get_test_cases(test_type)
-        logic_results = self.logic_tester.run_test_suite(test_cases)
+        # Initialize modular tests based on type
+        self.logic_tester.prepare_tests(test_type, seed)
+        # Run the configured tests (passing None triggers the modular registry)
+        logic_results = self.logic_tester.run_test_suite(None)
         
         results["logic_tests"] = {
             "test_type": test_type,

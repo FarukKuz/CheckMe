@@ -15,6 +15,9 @@ class ErrorManagementTest(BaseTest):
     def generate_args(self) -> List[str]:
         return self.input_args
 
+    def get_expected(self) -> str:
+        return "Error"
+
     def validate(self, return_code: int, stdout: str, stderr: str, moves: int) -> Dict[str, Any]:
         # Subject requires "Error" followed by a newline on stderr.
         # Strict check: stderr should match "Error\n" or contain it.
