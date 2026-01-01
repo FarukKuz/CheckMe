@@ -6,7 +6,7 @@ from typing import Optional, List
 from utils.git_manager import GitManager
 from utils.compiler import Compiler
 from strategies.push_swap.logic import PushSwapLogicTester
-from utils.number_generator import NumberGenerator
+from strategies.push_swap.utils.number_generator import NumberGenerator
 from strategies.push_swap.integration import PushSwapIntegrationTester
 
 import logging

@@ -7,7 +7,7 @@ from typing import Dict, List
 from utils.compiler import Compiler
 # Changed import to relative import within the strategy
 from .logic import PushSwapLogicTester
-from utils.number_generator import NumberGenerator
+from .utils.number_generator import NumberGenerator
 
 
 class PushSwapIntegrationTester:

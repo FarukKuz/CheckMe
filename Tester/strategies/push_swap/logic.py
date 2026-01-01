@@ -42,7 +42,9 @@ class PushSwapLogicTester:
         return ""
 
     def _locate_checker(self) -> str:
+        strategy_bin = os.path.join(os.path.dirname(__file__), "bin", "checker_linux")
         common_paths = [
+            strategy_bin,
             "/usr/local/bin/checker_linux",
             os.path.join(self.repo_path, "checker_linux"),
             os.path.join(self.repo_path, "checker"),

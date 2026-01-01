@@ -17,7 +17,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Proje dosyalarını kopyala
-COPY bin/ /usr/local/bin/
+COPY strategies/push_swap/bin/ /usr/local/bin/
 RUN chmod +x /usr/local/bin/* || true
 COPY . .
 
