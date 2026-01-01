@@ -1,0 +1,197 @@
+"""
+Libft Logic Tester - runs Tripouille/libftTester against student's libft.
+"""
+
+import os
+import subprocess
+import logging
+import stat
+from typing import Dict, List, Tuple
+from .config import MANDATORY_FUNCTIONS, BONUS_FUNCTIONS, LIBFT_STATIC_LIB
+from .utils.test_parser import get_function_test_descriptions, enrich_test_cases
+
+logger = logging.getLogger(__name__)
+
+LIBFT_TESTER_REPO = "https://github.com/Tripouille/libftTester.git"
+LIBFT_TESTER_DIR = "libftTester"
+
+
+class LibftLogicTester:
+    """Test strategy for libft project using Tripouille tester."""
+    
+    def __init__(self, repo_path: str):
+        self.repo_path = repo_path
+        self.tester_path = os.path.join(repo_path, LIBFT_TESTER_DIR)
+        self.libft_path = os.path.join(repo_path, LIBFT_STATIC_LIB)
+    
+    def _run_command(self, command: List[str], cwd: str = None, timeout: int = 30, env: dict = None) -> Tuple[int, str, str]:
+        try:
+            cwd = cwd or self.repo_path
+            run_env = os.environ.copy()
+            run_env["TERM"] = "xterm"
+            if env:
+                run_env.update(env)
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                cwd=cwd,
+                env=run_env
+            )
+            return result.returncode, result.stdout, result.stderr
+        except subprocess.TimeoutExpired:
+            return -1, "", "Timeout"
+        except Exception as e:
+            return -1, "", str(e)
+    
+    def setup_tester(self) -> Dict:
+        """Clone libftTester into the repo directory."""
+        if os.path.exists(self.tester_path):
+            logger.info("libftTester already exists, pulling updates...")
+            rc, out, err = self._run_command(["git", "pull"], cwd=self.tester_path)
+            return {"status": "OK" if rc == 0 else "KO", "message": "Updated" if rc == 0 else err}
+        
+        logger.info(f"Cloning libftTester to {self.tester_path}")
+        rc, out, err = self._run_command(["git", "clone", LIBFT_TESTER_REPO, LIBFT_TESTER_DIR])
+        
+        if rc != 0:
+            return {"status": "KO", "message": f"Clone failed: {err}"}
+        
+        return {"status": "OK", "message": "libftTester cloned"}
+    
+    def run_function_test(self, func_name: str) -> Dict:
+        """Run test for a single function."""
+        logger.info(f"Testing function: {func_name}")
+        
+        make_target = func_name.replace("ft_", "")
+        
+        rc, stdout, stderr = self._run_command(
+            ["make", make_target],
+            cwd=self.tester_path,
+            timeout=60
+        )
+        
+        output = stdout + stderr
+        
+        test_results = self._parse_tester_output(output, func_name)
+        
+        descriptions = get_function_test_descriptions(self.tester_path, func_name)
+        cases = enrich_test_cases(test_results.get("cases", []), descriptions)
+        
+        passed = test_results.get("passed", 0)
+        total = test_results.get("total", 0)
+        
+        return {
+            "function": func_name,
+            "status": "OK" if passed == total and total > 0 else "KO",
+            "passed": passed,
+            "total": total,
+            "cases": cases,
+            "raw_output": output[:500]
+        }
+    
+    def _parse_tester_output(self, output: str, func_name: str) -> Dict:
+        """Parse libftTester output to extract test case results.
+        
+        Format: ft_strlen       : 1.OK 2.OK 3.KO
+        """
+        import re
+        cases = []
+        passed = 0
+        total = 0
+        
+        ok_pattern = re.compile(r'(\d+)\.OK')
+        ko_pattern = re.compile(r'(\d+)\.KO')
+        
+        for line in output.split('\n'):
+            ok_matches = ok_pattern.findall(line)
+            ko_matches = ko_pattern.findall(line)
+            
+            for num in ok_matches:
+                passed += 1
+                total += 1
+                cases.append({
+                    "name": f"test_{num}",
+                    "status": "OK",
+                    "expected": "OK",
+                    "output": "OK"
+                })
+            
+            for num in ko_matches:
+                total += 1
+                cases.append({
+                    "name": f"test_{num}",
+                    "status": "KO",
+                    "expected": "OK",
+                    "output": f"Test {num} failed"
+                })
+        
+        return {"passed": passed, "total": total, "cases": cases}
+    
+    def run_mandatory_tests(self) -> List[Dict]:
+        """Run all mandatory function tests."""
+        results = []
+        for func in MANDATORY_FUNCTIONS:
+            result = self.run_function_test(func)
+            results.append(result)
+        return results
+    
+    def stream_mandatory_tests(self):
+        """Generator: yield each mandatory function test result as it completes."""
+        for func in MANDATORY_FUNCTIONS:
+            result = self.run_function_test(func)
+            yield result
+    
+    def stream_bonus_tests(self):
+        """Generator: yield each bonus function test result as it completes."""
+        for func in BONUS_FUNCTIONS:
+            result = self.run_function_test(func)
+            yield result
+    
+    def run_bonus_tests(self) -> List[Dict]:
+        """Run all bonus function tests."""
+        results = []
+        for func in BONUS_FUNCTIONS:
+            result = self.run_function_test(func)
+            results.append(result)
+        return results
+    
+    def run_complete_test(self, include_bonus: bool = False) -> Dict:
+        """Run complete libft test suite."""
+        setup_result = self.setup_tester()
+        if setup_result["status"] != "OK":
+            return {
+                "status": "SETUP_FAILED",
+                "message": setup_result["message"],
+                "results": []
+            }
+        
+        mandatory_results = self.run_mandatory_tests()
+        
+        total_passed = sum(1 for r in mandatory_results if r["status"] == "OK")
+        total_funcs = len(mandatory_results)
+        
+        response = {
+            "status": "SUCCESS" if total_passed == total_funcs else "PARTIAL",
+            "mandatory": {
+                "passed": total_passed,
+                "total": total_funcs,
+                "results": mandatory_results
+            },
+            "summary": {
+                "overall_status": "SUCCESS" if total_passed == total_funcs else "PARTIAL",
+                "pass_rate": (total_passed / total_funcs * 100) if total_funcs > 0 else 0
+            }
+        }
+        
+        if include_bonus:
+            bonus_results = self.run_bonus_tests()
+            bonus_passed = sum(1 for r in bonus_results if r["status"] == "OK")
+            response["bonus"] = {
+                "passed": bonus_passed,
+                "total": len(bonus_results),
+                "results": bonus_results
+            }
+        
+        return response

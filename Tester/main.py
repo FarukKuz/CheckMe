@@ -1,5 +1,7 @@
 import uuid
+import json
 from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List
@@ -8,6 +10,8 @@ from utils.compiler import Compiler
 from strategies.push_swap.logic import PushSwapLogicTester
 from strategies.push_swap.utils.number_generator import NumberGenerator
 from strategies.push_swap.integration import PushSwapIntegrationTester
+from strategies.libft.integration import LibftIntegrationTester
+from strategies.libft.logic import LibftLogicTester
 
 import logging
 import time
@@ -56,6 +60,10 @@ class CustomTestRequest(BaseModel):
     repo_path: str
     numbers: str
     test_name: str = "custom"
+
+class LibftTestRequest(BaseModel):
+    repo_url: str
+    include_bonus: bool = False
 
 @app.post("/test")
 async def start_test(request: TestRequest):
@@ -338,7 +346,7 @@ async def generate_test_numbers(count: int, edge_case: Optional[str] = None):
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
-    return {"status": "ok", "service": "push_swap-tester"}
+    return {"status": "ok", "service": "checkme-tester", "projects": ["push_swap", "libft"]}
 
 @app.post("/test/integration")
 async def run_integration_test(request: LogicTestRequest):
@@ -381,3 +389,169 @@ async def run_integration_test(request: LogicTestRequest):
             "grade": {"grade": "F", "reason": f"Error: {str(e)}"},
             "summary": {"overall_status": "ERROR"}
         }
+
+@app.post("/test/libft")
+async def start_libft_test(request: LibftTestRequest):
+    """
+    Run complete libft test using Tripouille/libftTester.
+    """
+    test_id = str(uuid.uuid4())[:8]
+    
+    test_dir = f"/app/storage/{test_id}"
+    os.makedirs(test_dir, exist_ok=True)
+    
+    log_file = os.path.join(test_dir, "test.log")
+    file_handler = logging.FileHandler(log_file)
+    file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    logger.addHandler(file_handler)
+    
+    try:
+        logger.info(f"Starting libft test {test_id} for repo: {request.repo_url}")
+        
+        clone_res = git_manager.clone_repo(request.repo_url, test_id)
+        if clone_res["status"] == "FAILURE":
+            logger.error(f"Clone failed for {test_id}")
+            return {
+                "test_id": test_id,
+                "result": {"status": "FAILURE"},
+                "steps": [{"id": 1, "status": "KO", "msg": "Clone Failed"}]
+            }
+        
+        repo_path = clone_res["path"]
+        tester = LibftIntegrationTester(repo_path)
+        results = tester.run_complete_test(include_bonus=request.include_bonus)
+        
+        test_steps = [{"id": 1, "status": "OK", "msg": "Clone Successful"}]
+        
+        if results.get("compilation", {}).get("details"):
+            test_steps.extend(results["compilation"]["details"])
+        
+        logic_tests = []
+        if results.get("logic_tests", {}).get("mandatory", {}).get("results"):
+            for func_result in results["logic_tests"]["mandatory"]["results"]:
+                logic_tests.append({
+                    "test_name": func_result["function"],
+                    "expected": f"{func_result.get('total', 0)} tests pass",
+                    "output": f"{func_result.get('passed', 0)}/{func_result.get('total', 0)} passed",
+                    "status": func_result["status"],
+                    "cases": func_result.get("cases", [])
+                })
+        
+        final_status = "SUCCESS" if results.get("summary", {}).get("overall_status") == "SUCCESS" else "FAILURE"
+        
+        logger.info(f"Libft test {test_id} completed with status: {final_status}")
+        
+        return {
+            "test_id": test_id,
+            "result": {
+                "project": "libft",
+                "status": final_status,
+                "summary": results.get("summary", {})
+            },
+            "steps": test_steps,
+            "logicTests": logic_tests
+        }
+    
+    finally:
+        logger.removeHandler(file_handler)
+        file_handler.close()
+
+
+@app.post("/test/libft/stream")
+async def stream_libft_test(request: LibftTestRequest):
+    """
+    Stream libft test results using Server-Sent Events.
+    Each function result is sent as it completes.
+    """
+    import asyncio
+    import queue
+    import threading
+    
+    test_id = str(uuid.uuid4())[:8]
+    result_queue = queue.Queue()
+    
+    def run_tests():
+        try:
+            clone_res = git_manager.clone_repo(request.repo_url, test_id)
+            result_queue.put({"type": "start", "test_id": test_id})
+            
+            if clone_res["status"] == "FAILURE":
+                result_queue.put({"type": "error", "message": "Clone failed"})
+                result_queue.put(None)
+                return
+            
+            result_queue.put({"type": "step", "id": 1, "status": "OK", "msg": "Clone Successful"})
+            
+            repo_path = clone_res["path"]
+            comp = Compiler()
+            compilation_result = comp.check_all(repo_path, expected_name="libft.a")
+            
+            for step in compilation_result:
+                result_queue.put({"type": "step", **step})
+            
+            if not all(s["status"] == "OK" for s in compilation_result):
+                result_queue.put({"type": "error", "message": "Compilation failed"})
+                result_queue.put(None)
+                return
+            
+            tester = LibftLogicTester(repo_path)
+            setup_result = tester.setup_tester()
+            
+            if setup_result["status"] != "OK":
+                result_queue.put({"type": "error", "message": setup_result["message"]})
+                result_queue.put(None)
+                return
+            
+            result_queue.put({"type": "info", "message": "libftTester ready"})
+            
+            passed = 0
+            total = 0
+            
+            for result in tester.stream_mandatory_tests():
+                total += 1
+                if result["status"] == "OK":
+                    passed += 1
+                result_queue.put({"type": "test", **result})
+            
+            if request.include_bonus:
+                for result in tester.stream_bonus_tests():
+                    total += 1
+                    if result["status"] == "OK":
+                        passed += 1
+                    result_queue.put({"type": "test", "bonus": True, **result})
+            
+            result_queue.put({
+                "type": "complete",
+                "passed": passed,
+                "total": total,
+                "pass_rate": (passed / total * 100) if total > 0 else 0
+            })
+        except Exception as e:
+            result_queue.put({"type": "error", "message": str(e)})
+        finally:
+            result_queue.put(None)
+    
+    thread = threading.Thread(target=run_tests)
+    thread.start()
+    
+    async def generate_events():
+        while True:
+            try:
+                result = await asyncio.get_event_loop().run_in_executor(
+                    None, result_queue.get, True, 1.0
+                )
+                if result is None:
+                    break
+                yield f"data: {json.dumps(result)}\n\n"
+            except queue.Empty:
+                continue
+    
+    return StreamingResponse(
+        generate_events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no"
+        }
+    )

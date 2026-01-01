@@ -9,6 +9,8 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     make \
     gcc \
+    g++ \
+    clang \
     libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
