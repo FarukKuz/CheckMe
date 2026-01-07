@@ -48,15 +48,23 @@ class LibftLogicTester:
     def setup_tester(self) -> Dict:
         """Clone libftTester into the repo directory."""
         if os.path.exists(self.tester_path):
-            logger.info("libftTester already exists, pulling updates...")
-            rc, out, err = self._run_command(["git", "pull"], cwd=self.tester_path)
-            return {"status": "OK" if rc == 0 else "KO", "message": "Updated" if rc == 0 else err}
+            logger.info("libftTester already exists")
+            return {"status": "OK", "message": "libftTester ready"}
         
         logger.info(f"Cloning libftTester to {self.tester_path}")
         rc, out, err = self._run_command(["git", "clone", LIBFT_TESTER_REPO, LIBFT_TESTER_DIR])
         
         if rc != 0:
             return {"status": "KO", "message": f"Clone failed: {err}"}
+        
+        makefile_path = os.path.join(self.tester_path, "Makefile")
+        if os.path.exists(makefile_path):
+            with open(makefile_path, 'r') as f:
+                content = f.read()
+            content = content.replace('@git pull', '# git pull disabled for speed')
+            with open(makefile_path, 'w') as f:
+                f.write(content)
+            logger.info("Disabled git pull in Makefile for faster tests")
         
         return {"status": "OK", "message": "libftTester cloned"}
     
@@ -94,7 +102,8 @@ class LibftLogicTester:
     def _parse_tester_output(self, output: str, func_name: str) -> Dict:
         """Parse libftTester output to extract test case results.
         
-        Format: ft_strlen       : 1.OK 2.OK 3.KO
+        Format: ft_strlen       : 1.OK 2.MOK 3.KO
+        MOK = Memory OK (memory leak check passed)
         """
         import re
         cases = []
@@ -102,10 +111,12 @@ class LibftLogicTester:
         total = 0
         
         ok_pattern = re.compile(r'(\d+)\.OK')
+        mok_pattern = re.compile(r'(\d+)\.MOK')
         ko_pattern = re.compile(r'(\d+)\.KO')
         
         for line in output.split('\n'):
             ok_matches = ok_pattern.findall(line)
+            mok_matches = mok_pattern.findall(line)
             ko_matches = ko_pattern.findall(line)
             
             for num in ok_matches:
@@ -118,6 +129,16 @@ class LibftLogicTester:
                     "output": "OK"
                 })
             
+            for num in mok_matches:
+                passed += 1
+                total += 1
+                cases.append({
+                    "name": f"test_{num}",
+                    "status": "MOK",
+                    "expected": "OK",
+                    "output": "MOK"
+                })
+            
             for num in ko_matches:
                 total += 1
                 cases.append({
@@ -126,6 +147,8 @@ class LibftLogicTester:
                     "expected": "OK",
                     "output": f"Test {num} failed"
                 })
+        
+        cases.sort(key=lambda x: int(x["name"].replace("test_", "")))
         
         return {"passed": passed, "total": total, "cases": cases}
     

@@ -8,6 +8,8 @@ import Terminal from '../terminal/Terminal';
 interface SidebarProps {
   url?: string;
   setUrl?: (url: string) => void;
+  project?: string;
+  setProject?: (project: string) => void;
   loading?: boolean;
   onStart?: () => void;
   terminalLogs?: string[];
@@ -21,6 +23,8 @@ interface SidebarProps {
 export default function Sidebar({
   url = "",
   setUrl = () => { },
+  project = "push_swap",
+  setProject = () => { },
   loading = false,
   onStart = () => { },
   terminalLogs = [],
@@ -46,6 +50,30 @@ export default function Sidebar({
 
         {showDefaultInput && (
           <div className="space-y-4">
+            <div className="flex p-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setProject('push_swap')}
+                disabled={loading}
+                className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${project === 'push_swap'
+                    ? 'bg-white dark:bg-zinc-700 text-black dark:text-white shadow-sm'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300'
+                  }`}
+              >
+                push_swap
+              </button>
+              <button
+                type="button"
+                onClick={() => setProject('libft')}
+                disabled={loading}
+                className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${project === 'libft'
+                    ? 'bg-white dark:bg-zinc-700 text-black dark:text-white shadow-sm'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300'
+                  }`}
+              >
+                libft
+              </button>
+            </div>
             <div className="relative group">
               <Github className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" size={18} />
               <input

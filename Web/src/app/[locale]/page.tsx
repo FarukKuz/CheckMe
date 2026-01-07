@@ -14,12 +14,14 @@ import SkeletonCard from '../../components/dashboard/SkeletonCard';
 
 export default function HomePage() {
   const t = useTranslations('Index');
-  
+
   const [url, setUrl] = useState('');
+  const [project, setProject] = useState('push_swap');
   const [tests, setTests] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [currentTest, setCurrentTest] = useState<any>(null);
   const [terminalLogs, setTerminalLogs] = useState<string[]>(["Waiting for command..."]);
-  
+
   const terminalEndRef = useRef<null | HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,73 +37,160 @@ export default function HomePage() {
       toast.error('Please enter a GitHub URL or username/repo');
       return;
     }
-    
-    // Girdiyi düzenle
+
     let finalUrl = url.trim();
     if (!finalUrl.startsWith('http')) {
       finalUrl = `https://github.com/${finalUrl}`;
     }
 
     setLoading(true);
-    setTerminalLogs([]); 
-    
+    setTerminalLogs([]);
+    setCurrentTest(null);
+
     addLog(`➜  ~ git clone ${finalUrl}`);
-    addLog("Cloning into 'push_swap'...");
-    
-    try {
-      const response = await fetch('http://127.0.0.1:8000/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ repo_url: finalUrl }),
-      });
+    addLog(`Cloning into '${project}'...`);
 
-      if (!response.ok) throw new Error("Backend connection failed");
+    const urlParts = finalUrl.replace("https://github.com/", "").split("/");
+    const owner = urlParts[0] || "Unknown";
+    const repoName = urlParts[1] || project;
 
-      addLog("➜  push_swap git:(main) make");
-      addLog("cc -Wall -Wextra -Werror -c *.c");
-      addLog("cc -o push_swap *.o");
-      addLog("➜  push_swap git:(main) ./push_swap 3 2 1");
-
-      const data = await response.json();
-      
-      const urlParts = finalUrl.replace("https://github.com/", "").split("/");
-      const owner = urlParts[0] || "Unknown";
-      const repoName = data.result.project || urlParts[1] || "Project";
-
-      addLog("OK! Test cycle completed.");
-      toast.success(`Evaluation complete: ${repoName}`); // Başarı bildirimi
-
+    if (project === 'libft') {
       const newTest = {
-        id: data.test_id,
+        id: 'streaming',
         owner: owner.toUpperCase(),
-        name: repoName.toUpperCase(),
+        name: 'LIBFT',
         repoUrl: finalUrl,
-        status: data.result.status,
-        standardChecks: data.steps || [],
-        logicTests: data.logicTests || []
+        status: 'RUNNING',
+        standardChecks: [],
+        logicTests: []
       };
+      setCurrentTest(newTest);
 
-      setTests([newTest, ...tests]);
-      setUrl('');
-    } catch (error) {
-      addLog("!! ERROR: Connection failed. Check Docker status.");
-      toast.error('Connection error: Make sure the tester backend is running.'); // Hata bildirimi
-      console.error("Test Error:", error);
-    } finally {
-      setLoading(false);
+      try {
+        const response = await fetch('http://127.0.0.1:8000/test/libft/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repo_url: finalUrl }),
+        });
+
+        if (!response.ok || !response.body) throw new Error("Backend connection failed");
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            try {
+              const data = JSON.parse(line.slice(6));
+
+              if (data.type === 'start') {
+                addLog(`➜  Test ID: ${data.test_id}`);
+                setCurrentTest((prev: any) => ({ ...prev, id: data.test_id }));
+              } else if (data.type === 'step') {
+                addLog(`[${data.status}] Step ${data.id}`);
+                setCurrentTest((prev: any) => ({
+                  ...prev,
+                  standardChecks: [...(prev?.standardChecks || []), data]
+                }));
+              } else if (data.type === 'test') {
+                const caseResults = (data.cases || [])
+                  .map((c: any) => `${c.name.replace('test_', '')}.${c.status}`)
+                  .join(' ');
+                addLog(`${data.function}: ${caseResults || `${data.passed}/${data.total}`}`);
+                setCurrentTest((prev: any) => ({
+                  ...prev,
+                  logicTests: [...(prev?.logicTests || []), {
+                    test_name: data.function,
+                    expected: `${data.total} tests`,
+                    output: `${data.passed}/${data.total}`,
+                    status: data.status,
+                    cases: data.cases || []
+                  }]
+                }));
+              } else if (data.type === 'complete') {
+                addLog(`✓ Complete: ${data.passed}/${data.total} (${data.pass_rate.toFixed(1)}%)`);
+                setCurrentTest((prev: any) => ({
+                  ...prev,
+                  status: data.passed === data.total ? 'SUCCESS' : 'PARTIAL'
+                }));
+                toast.success(`Evaluation complete: ${data.pass_rate.toFixed(1)}%`);
+              } else if (data.type === 'error') {
+                addLog(`!! ERROR: ${data.message}`);
+                toast.error(data.message);
+              }
+            } catch (e) { /* skip malformed JSON */ }
+          }
+        }
+
+        setCurrentTest((prev: any) => {
+          if (prev) setTests([prev, ...tests]);
+          return null;
+        });
+      } catch (error) {
+        addLog("!! ERROR: Connection failed.");
+        toast.error('Connection error');
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      try {
+        const response = await fetch('http://127.0.0.1:8000/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repo_url: finalUrl }),
+        });
+
+        if (!response.ok) throw new Error("Backend connection failed");
+
+        addLog("➜  push_swap git:(main) make");
+        addLog("cc -Wall -Wextra -Werror -c *.c");
+
+        const data = await response.json();
+        addLog("OK! Test cycle completed.");
+        toast.success(`Evaluation complete: ${data.result.project || 'push_swap'}`);
+
+        const newTest = {
+          id: data.test_id,
+          owner: owner.toUpperCase(),
+          name: (data.result.project || repoName).toUpperCase(),
+          repoUrl: finalUrl,
+          status: data.result.status,
+          standardChecks: data.steps || [],
+          logicTests: data.logicTests || []
+        };
+
+        setTests([newTest, ...tests]);
+        setUrl('');
+      } catch (error) {
+        addLog("!! ERROR: Connection failed.");
+        toast.error('Connection error');
+      } finally {
+        setLoading(false);
+      }
     }
   };
 
   return (
     <div className="flex flex-col h-screen w-screen bg-[#F8F9FB] dark:bg-black overflow-hidden font-sans text-black dark:text-white">
-      
+
       <Navbar />
 
       <div className="flex flex-1 w-full overflow-hidden">
-        
-        <Sidebar 
+
+        <Sidebar
           url={url}
           setUrl={setUrl}
+          project={project}
+          setProject={setProject}
           loading={loading}
           onStart={handleStartTest}
           terminalLogs={terminalLogs}
@@ -110,23 +199,23 @@ export default function HomePage() {
 
         <main className="flex-1 p-10 overflow-y-auto bg-[#F8F9FB] dark:bg-black custom-scrollbar">
           <AnimatePresence mode="popLayout">
-            {/* Yükleme sırasında en üstte Skeleton gösterilir */}
-            {loading && (
+            {/* Streaming sırasında canlı test kartı göster */}
+            {currentTest && (
               <motion.div
-                key="skeleton"
+                key="streaming"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.2 }}
               >
-                <SkeletonCard />
+                <TestCard test={currentTest} />
               </motion.div>
             )}
 
-            {tests.length === 0 && !loading ? (
-              <motion.div 
+            {tests.length === 0 && !loading && !currentTest ? (
+              <motion.div
                 key="empty"
-                initial={{ opacity: 0 }} 
+                initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 className="h-full flex flex-col items-center justify-center text-zinc-400 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-[40px] bg-white dark:bg-zinc-900/20"
