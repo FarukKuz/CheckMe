@@ -11,7 +11,11 @@
     "new_evaluation": "Yeni Değerlendirme",
     "Visualizer": "Görselleştirici",
     "sidebar_desc": "Repo linkini girin ve süreci terminalden izleyin.",
-    "visualizer_desc": "Repo linkini girin, sayı adedini seçin ve algoritmanızı görselleştirin."
+    "visualizer_desc": "Repo linkini girin, sayı adedini seçin ve algoritmanızı görselleştirin.",
+    "summary": "Özet",
+    "passing": "Başarılı",
+    "failing": "Başarısız",
+    "rerun_tests": "Testleri Tekrarla"
   },
   "Visualizer": {
     "title": "Push Swap Görselleştirici",

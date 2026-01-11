@@ -1,11 +1,12 @@
 'use client';
 import { LayoutDashboard, Box, Sun, Moon } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from '@/components/ThemeProvider';
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { theme, setTheme } = useTheme();
 
   // Aktif dil kontrolü için yardımcı fonksiyon
@@ -56,24 +57,30 @@ export default function Navbar() {
 
         {/* Dil Seçici */}
         <div className="flex bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl text-[11px] font-bold shadow-inner border border-zinc-200/50 dark:border-zinc-700/50">
-          <Link
-            href="/tr"
+          <button
+            onClick={() => {
+              const newPath = pathname.replace(/^\/(tr|en)/, '/tr');
+              router.push(newPath);
+            }}
             className={`px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive('tr')
               ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
               : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
           >
             TR
-          </Link>
-          <Link
-            href="/en"
+          </button>
+          <button
+            onClick={() => {
+              const newPath = pathname.replace(/^\/(tr|en)/, '/en');
+              router.push(newPath);
+            }}
             className={`px-3 py-1.5 rounded-lg transition-all duration-200 ${isActive('en')
               ? 'bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm'
               : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
           >
             EN
-          </Link>
+          </button>
         </div>
       </div>
     </header>
