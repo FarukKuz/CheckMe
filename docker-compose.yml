@@ -16,7 +16,6 @@ services:
 
   tester:
     build: ./Tester
-    platform: linux/amd64
     container_name: checkme-tester
     volumes:
       - ./Tester:/app

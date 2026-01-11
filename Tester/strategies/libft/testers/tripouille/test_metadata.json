@@ -1,0 +1,167 @@
+{
+  "ft_bzero": [
+    {
+      "id": 1,
+      "expression": "tab[0] == 'A'",
+      "description": "check(tab[0] == 'A')"
+    },
+    {
+      "id": 2,
+      "expression": "i == 42 && tab[42] == 'A'",
+      "description": "check(i == 42 && tab[42] == 'A')"
+    },
+    {
+      "id": 3,
+      "expression": "i == 42",
+      "description": "check(i == 42)"
+    }
+  ],
+  "ft_lstnew": [
+    {
+      "id": 2,
+      "expression": "l->next == 0",
+      "description": "check(l->next == 0)"
+    }
+  ],
+  "ft_calloc": [
+    {
+      "id": 6,
+      "expression": "p != NULL",
+      "description": "check(p != NULL)"
+    },
+    {
+      "id": 7,
+      "expression": "p != NULL",
+      "description": "check(p != NULL)"
+    },
+    {
+      "id": 8,
+      "expression": "p != NULL",
+      "description": "check(p != NULL)"
+    },
+    {
+      "id": 10,
+      "expression": "p != NULL",
+      "description": "check(p != NULL)"
+    },
+    {
+      "id": 11,
+      "expression": "p != NULL",
+      "description": "check(p != NULL)"
+    }
+  ],
+  "ft_split": [
+    {
+      "id": 6,
+      "expression": "tab[2] == NULL",
+      "description": "check(tab[2] == NULL)"
+    },
+    {
+      "id": 8,
+      "expression": "tab[1] == NULL",
+      "description": "check(tab[1] == NULL)"
+    },
+    {
+      "id": 9,
+      "expression": "tab[0] == NULL",
+      "description": "check(tab[0] == NULL)"
+    },
+    {
+      "id": 10,
+      "expression": "tab[0] == NULL",
+      "description": "check(tab[0] == NULL)"
+    },
+    {
+      "id": 13,
+      "expression": "tab[1] == NULL",
+      "description": "check(tab[1] == NULL)"
+    },
+    {
+      "id": 15,
+      "expression": "tab[0] == NULL",
+      "description": "check(tab[0] == NULL)"
+    },
+    {
+      "id": 18,
+      "expression": "tab[1] == NULL",
+      "description": "check(tab[1] == NULL)"
+    },
+    {
+      "id": 21,
+      "expression": "tab[1] == NULL",
+      "description": "check(tab[1] == NULL)"
+    },
+    {
+      "id": 24,
+      "expression": "tab[1] == NULL",
+      "description": "check(tab[1] == NULL)"
+    },
+    {
+      "id": 28,
+      "expression": "tab[1] == NULL",
+      "description": "check(tab[1] == NULL)"
+    },
+    {
+      "id": 42,
+      "expression": "tab[6] == NULL",
+      "description": "check(tab[6] == NULL)"
+    }
+  ],
+  "ft_memset": [
+    {
+      "id": 1,
+      "expression": "tab[0] == 0",
+      "description": "check(tab[0] == 0)"
+    },
+    {
+      "id": 2,
+      "expression": "i == 42 && tab[42] == 0",
+      "description": "check(i == 42 && tab[42] == 0)"
+    }
+  ],
+  "ft_memccpy": [
+    {
+      "id": 6,
+      "expression": "i == 10",
+      "description": "check(i == 10)"
+    }
+  ],
+  "ft_lstadd_back": [
+    {
+      "id": 2,
+      "expression": "l->next == 0",
+      "description": "check(l->next == 0)"
+    }
+  ],
+  "ft_lstclear": [
+    {
+      "id": 1,
+      "expression": "l == 0",
+      "description": "check(l == 0)"
+    }
+  ],
+  "ft_lstadd_front": [
+    {
+      "id": 2,
+      "expression": "l->next == 0",
+      "description": "check(l->next == 0)"
+    }
+  ],
+  "ft_memcpy": [
+    {
+      "id": 1,
+      "expression": "dest[0] == 'A'",
+      "description": "check(dest[0] == 'A')"
+    },
+    {
+      "id": 2,
+      "expression": "rtn == dest && dest[0] == 'A'",
+      "description": "check(rtn == dest && dest[0] == 'A')"
+    },
+    {
+      "id": 3,
+      "expression": "i == 2 && dest[2] == 'A'",
+      "description": "check(i == 2 && dest[2] == 'A')"
+    }
+  ]
+}

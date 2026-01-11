@@ -1,12 +1,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Github } from 'lucide-react';
-import { toast } from 'sonner'; // Toast eklendi
+import { toast } from 'sonner';
+import { useTestStore } from '../../store/testStore';
 
-// Bileşen Importları (Relatif yollarla en güvenli hali)
 import Navbar from '../../components/layout/Navbar';
 import Sidebar from '../../components/layout/Sidebar';
 import TestCard from '../../components/dashboard/TestCard';
@@ -15,21 +14,15 @@ import SkeletonCard from '../../components/dashboard/SkeletonCard';
 export default function HomePage() {
   const t = useTranslations('Index');
 
-  const [url, setUrl] = useState('');
-  const [project, setProject] = useState('push_swap');
-  const [tests, setTests] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [currentTest, setCurrentTest] = useState<any>(null);
-  const [terminalLogs, setTerminalLogs] = useState<string[]>(["Waiting for command..."]);
-
-  const terminalEndRef = useRef<null | HTMLDivElement>(null);
-
-  useEffect(() => {
-    terminalEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [terminalLogs]);
+  const {
+    url, setUrl,
+    project, setProject,
+    tests, setTests, addTest,
+    currentTest, setCurrentTest, updateCurrentTest,
+    loading, setLoading
+  } = useTestStore();
 
   const addLog = (msg: string) => {
-    setTerminalLogs(prev => [...prev, msg]);
   };
 
   const handleStartTest = async () => {
@@ -44,7 +37,7 @@ export default function HomePage() {
     }
 
     setLoading(true);
-    setTerminalLogs([]);
+    // setTerminalLogs([]);
     setCurrentTest(null);
 
     addLog(`➜  ~ git clone ${finalUrl}`);
@@ -94,10 +87,10 @@ export default function HomePage() {
 
               if (data.type === 'start') {
                 addLog(`➜  Test ID: ${data.test_id}`);
-                setCurrentTest((prev: any) => ({ ...prev, id: data.test_id }));
+                updateCurrentTest((prev: any) => ({ ...prev, id: data.test_id }));
               } else if (data.type === 'step') {
                 addLog(`[${data.status}] Step ${data.id}`);
-                setCurrentTest((prev: any) => ({
+                updateCurrentTest((prev: any) => ({
                   ...prev,
                   standardChecks: [...(prev?.standardChecks || []), data]
                 }));
@@ -106,19 +99,20 @@ export default function HomePage() {
                   .map((c: any) => `${c.name.replace('test_', '')}.${c.status}`)
                   .join(' ');
                 addLog(`${data.function}: ${caseResults || `${data.passed}/${data.total}`}`);
-                setCurrentTest((prev: any) => ({
+                updateCurrentTest((prev: any) => ({
                   ...prev,
                   logicTests: [...(prev?.logicTests || []), {
                     test_name: data.function,
                     expected: `${data.total} tests`,
                     output: `${data.passed}/${data.total}`,
                     status: data.status,
-                    cases: data.cases || []
+                    cases: data.cases || [],
+                    raw_output: data.raw_output || ''
                   }]
                 }));
               } else if (data.type === 'complete') {
                 addLog(`✓ Complete: ${data.passed}/${data.total} (${data.pass_rate.toFixed(1)}%)`);
-                setCurrentTest((prev: any) => ({
+                updateCurrentTest((prev: any) => ({
                   ...prev,
                   status: data.passed === data.total ? 'SUCCESS' : 'PARTIAL'
                 }));
@@ -131,10 +125,10 @@ export default function HomePage() {
           }
         }
 
-        setCurrentTest((prev: any) => {
-          if (prev) setTests([prev, ...tests]);
-          return null;
-        });
+        if (currentTest) {
+          addTest(currentTest);
+          setCurrentTest(null);
+        }
       } catch (error) {
         addLog("!! ERROR: Connection failed.");
         toast.error('Connection error');
@@ -179,6 +173,27 @@ export default function HomePage() {
     }
   };
 
+  // Calculate stats
+  const activeTests = currentTest ? [currentTest] : tests;
+  const latestTest = activeTests.length > 0 ? activeTests[0] : null;
+
+  let stats = null;
+  if (latestTest && latestTest.logicTests) {
+    const total = latestTest.logicTests.length;
+    const passed = latestTest.logicTests.filter((t: any) => t.status === 'OK').length;
+    const failed = latestTest.logicTests.filter((t: any) => t.status === 'KO').length;
+    const crashed = latestTest.logicTests.filter((t: any) => t.status === 'CRASH' || t.status === 'TIMEOUT').length; // Assuming TIMEOUT counts as crash/error for stats or separate
+    const score = total > 0 ? (passed / total) * 100 : 0;
+
+    stats = {
+      score,
+      total,
+      passed,
+      failed,
+      crashed
+    };
+  }
+
   return (
     <div className="flex flex-col h-screen w-screen bg-[#F8F9FB] dark:bg-black overflow-hidden font-sans text-black dark:text-white">
 
@@ -193,8 +208,9 @@ export default function HomePage() {
           setProject={setProject}
           loading={loading}
           onStart={handleStartTest}
-          terminalLogs={terminalLogs}
-          terminalEndRef={terminalEndRef}
+          stats={stats}
+        // terminalLogs={terminalLogs}
+        // terminalEndRef={terminalEndRef}
         />
 
         <main className="flex-1 p-10 overflow-y-auto bg-[#F8F9FB] dark:bg-black custom-scrollbar">

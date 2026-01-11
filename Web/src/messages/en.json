@@ -11,7 +11,11 @@
     "new_evaluation": "New Evaluation",
     "Visualizer": "Visualizer",
     "sidebar_desc": "Enter the repo link and monitor the process from terminal.",
-    "visualizer_desc": "Enter the repo link, select number count and visualize your algorithm."
+    "visualizer_desc": "Enter the repo link, select number count and visualize your algorithm.",
+    "summary": "Summary",
+    "passing": "Passing",
+    "failing": "Failing",
+    "rerun_tests": "Re-run Tests"
   },
   "Visualizer": {
     "title": "Push Swap Visualizer",

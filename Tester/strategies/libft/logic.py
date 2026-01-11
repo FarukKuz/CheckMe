@@ -6,14 +6,42 @@ import os
 import subprocess
 import logging
 import stat
+import json
 from typing import Dict, List, Tuple
 from .config import MANDATORY_FUNCTIONS, BONUS_FUNCTIONS, LIBFT_STATIC_LIB
-from .utils.test_parser import get_function_test_descriptions, enrich_test_cases
 
 logger = logging.getLogger(__name__)
 
 LIBFT_TESTER_REPO = "https://github.com/Tripouille/libftTester.git"
 LIBFT_TESTER_DIR = "libftTester"
+TRIPOUILLE_DIR = os.path.join(os.path.dirname(__file__), "testers", "tripouille")
+METADATA_FILE = os.path.join(TRIPOUILLE_DIR, "test_metadata.json")
+TEST_INPUTS_FILE = os.path.join(TRIPOUILLE_DIR, "test_inputs.json")
+
+_test_metadata = None
+_test_inputs = None
+
+def load_test_metadata() -> Dict:
+    """Load pre-parsed test metadata from JSON."""
+    global _test_metadata
+    if _test_metadata is None:
+        if os.path.exists(METADATA_FILE):
+            with open(METADATA_FILE, 'r') as f:
+                _test_metadata = json.load(f)
+        else:
+            _test_metadata = {}
+    return _test_metadata
+
+def load_test_inputs() -> Dict:
+    """Load test inputs/expected values for Tripouille tests."""
+    global _test_inputs
+    if _test_inputs is None:
+        if os.path.exists(TEST_INPUTS_FILE):
+            with open(TEST_INPUTS_FILE, 'r') as f:
+                _test_inputs = json.load(f)
+        else:
+            _test_inputs = {}
+    return _test_inputs
 
 
 class LibftLogicTester:
@@ -46,26 +74,22 @@ class LibftLogicTester:
             return -1, "", str(e)
     
     def setup_tester(self) -> Dict:
-        """Clone libftTester into the repo directory."""
+        """Copy libftTester from pre-installed location."""
         if os.path.exists(self.tester_path):
             logger.info("libftTester already exists")
             return {"status": "OK", "message": "libftTester ready"}
         
-        logger.info(f"Cloning libftTester to {self.tester_path}")
-        rc, out, err = self._run_command(["git", "clone", LIBFT_TESTER_REPO, LIBFT_TESTER_DIR])
+        source_path = "/opt/libftTester"
+        if os.path.exists(source_path):
+            import shutil
+            logger.info(f"Copying libftTester from {source_path}")
+            shutil.copytree(source_path, self.tester_path)
+            return {"status": "OK", "message": "libftTester copied"}
         
+        logger.info(f"Falling back to git clone")
+        rc, out, err = self._run_command(["git", "clone", LIBFT_TESTER_REPO, LIBFT_TESTER_DIR])
         if rc != 0:
             return {"status": "KO", "message": f"Clone failed: {err}"}
-        
-        makefile_path = os.path.join(self.tester_path, "Makefile")
-        if os.path.exists(makefile_path):
-            with open(makefile_path, 'r') as f:
-                content = f.read()
-            content = content.replace('@git pull', '# git pull disabled for speed')
-            with open(makefile_path, 'w') as f:
-                f.write(content)
-            logger.info("Disabled git pull in Makefile for faster tests")
-        
         return {"status": "OK", "message": "libftTester cloned"}
     
     def run_function_test(self, func_name: str) -> Dict:
@@ -84,8 +108,16 @@ class LibftLogicTester:
         
         test_results = self._parse_tester_output(output, func_name)
         
-        descriptions = get_function_test_descriptions(self.tester_path, func_name)
-        cases = enrich_test_cases(test_results.get("cases", []), descriptions)
+        metadata = load_test_metadata()
+        func_meta = metadata.get(func_name, [])
+        
+        for case in test_results.get("cases", []):
+            test_id = int(case["name"].replace("test_", ""))
+            for meta in func_meta:
+                if meta["id"] == test_id:
+                    case["description"] = meta["description"]
+                    case["expression"] = meta.get("expression", "")
+                    break
         
         passed = test_results.get("passed", 0)
         total = test_results.get("total", 0)
@@ -95,7 +127,7 @@ class LibftLogicTester:
             "status": "OK" if passed == total and total > 0 else "KO",
             "passed": passed,
             "total": total,
-            "cases": cases,
+            "cases": test_results.get("cases", []),
             "raw_output": output[:500]
         }
     
@@ -110,6 +142,9 @@ class LibftLogicTester:
         passed = 0
         total = 0
         
+        test_inputs = load_test_inputs()
+        func_inputs = test_inputs.get(func_name, {}).get("tests", [])
+        
         ok_pattern = re.compile(r'(\d+)\.OK')
         mok_pattern = re.compile(r'(\d+)\.MOK')
         ko_pattern = re.compile(r'(\d+)\.KO')
@@ -122,35 +157,51 @@ class LibftLogicTester:
             for num in ok_matches:
                 passed += 1
                 total += 1
+                test_id = int(num)
+                input_data = self._get_test_input(func_inputs, test_id)
                 cases.append({
                     "name": f"test_{num}",
                     "status": "OK",
-                    "expected": "OK",
-                    "output": "OK"
+                    "input": input_data.get("input", ""),
+                    "expected": input_data.get("expected", "OK"),
+                    "output": input_data.get("expected", "OK")
                 })
             
             for num in mok_matches:
                 passed += 1
                 total += 1
+                test_id = int(num)
+                input_data = self._get_test_input(func_inputs, test_id)
                 cases.append({
                     "name": f"test_{num}",
                     "status": "MOK",
-                    "expected": "OK",
-                    "output": "MOK"
+                    "input": input_data.get("input", ""),
+                    "expected": input_data.get("expected", "OK"),
+                    "output": input_data.get("expected", "OK (mem)")
                 })
             
             for num in ko_matches:
                 total += 1
+                test_id = int(num)
+                input_data = self._get_test_input(func_inputs, test_id)
                 cases.append({
                     "name": f"test_{num}",
                     "status": "KO",
-                    "expected": "OK",
-                    "output": f"Test {num} failed"
+                    "input": input_data.get("input", ""),
+                    "expected": input_data.get("expected", "OK"),
+                    "output": f"FAIL"
                 })
         
         cases.sort(key=lambda x: int(x["name"].replace("test_", "")))
         
         return {"passed": passed, "total": total, "cases": cases}
+    
+    def _get_test_input(self, func_inputs: List[Dict], test_id: int) -> Dict:
+        """Get input data for a specific test ID."""
+        for test in func_inputs:
+            if test.get("id") == test_id:
+                return test
+        return {}
     
     def run_mandatory_tests(self) -> List[Dict]:
         """Run all mandatory function tests."""
